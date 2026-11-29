@@ -380,6 +380,7 @@ export function usePrReviewer(org: string, repo: string, prNumber: string) {
     note,
     busy,
     dismissNote: () => setNote(null),
+    showNote: setNote as (message: string) => void,
     tryAgain,
     generate,
     retry,

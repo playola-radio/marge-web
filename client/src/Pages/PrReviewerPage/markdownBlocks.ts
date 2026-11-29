@@ -92,6 +92,11 @@ function createParser() {
 
 const md = createParser();
 
+/** A whole markdown text as safe HTML (no raw HTML, http(s) links only). */
+export function renderMarkdown(text: string): string {
+  return md.render(text);
+}
+
 /** Block tokens a changed line can attach to (the innermost wins). */
 const ATTACHABLE = new Set([
   "paragraph_open",

@@ -1,4 +1,4 @@
-import { markdownView, type MdEntry } from "./markdownBlocks";
+import { markdownView, renderMarkdown, type MdEntry } from "./markdownBlocks";
 import type { RoleOf, StepBlock } from "./diffModel";
 import type { DiffLine } from "../../Services/PrReviewerService";
 
@@ -326,5 +326,25 @@ describe("safety", () => {
     expect(html).toContain('<input type="checkbox" disabled checked>');
     expect(html).toContain('<input type="checkbox" disabled>');
     expect(html).not.toContain("[x]");
+  });
+});
+
+describe("renderMarkdown", () => {
+  test("escapes raw HTML", () => {
+    const html = renderMarkdown('Hi <script>alert("x")</script> **there**');
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain("<strong>there</strong>");
+  });
+
+  test("neutralises a javascript: link", () => {
+    const html = renderMarkdown("[click](javascript:alert(1))");
+    expect(html).not.toMatch(/href="javascript:/);
+  });
+
+  test("opens an https link in a new tab", () => {
+    const html = renderMarkdown("[docs](https://example.com)");
+    expect(html).toContain('href="https://example.com"');
+    expect(html).toContain('target="_blank"');
   });
 });
