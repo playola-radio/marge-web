@@ -495,6 +495,70 @@ describe("CacheLease.withLock", () => {
     }
   });
 
+  it("stops waiting for the lock when the signal aborts, and never runs the work", async () => {
+    const root = tempDir("lock-abort");
+    const { up, base, head } = smallUpstream();
+    try {
+      const cache = new GitCache({ root });
+      const lease = await cache.checkout(
+        source(up, { headSha: head, baseSha: base }),
+      );
+      let release!: () => void;
+      const holder = lease.withLock(
+        () => new Promise<void>((r) => (release = r)),
+      );
+      const controller = new AbortController();
+      let ran = false;
+      const waiting = lease.withLock(async () => {
+        ran = true;
+      }, controller.signal);
+      controller.abort(new Error("out of time"));
+      const err = await waiting.then(
+        () => null,
+        (e: Error) => e,
+      );
+      assert.equal(err?.message, "out of time");
+      release();
+      await holder;
+      await lease.withLock(async () => undefined);
+      assert.isFalse(ran);
+      lease.release();
+    } finally {
+      up.remove();
+      removeDir(root);
+    }
+  });
+
+  it("a checkout queued behind the lock stops waiting when its signal aborts", async () => {
+    const root = tempDir("lock-checkout");
+    const { up, base, head } = smallUpstream();
+    try {
+      const cache = new GitCache({ root });
+      const src = source(up, { headSha: head, baseSha: base });
+      const lease = await cache.checkout(src);
+      let release!: () => void;
+      const holder = lease.withLock(
+        () => new Promise<void>((r) => (release = r)),
+      );
+      const controller = new AbortController();
+      const waiting = cache.checkout(src, { signal: controller.signal });
+      setTimeout(() => controller.abort(new Error("out of time")), 20);
+      const err = await waiting.then(
+        () => null,
+        (e: Error) => e,
+      );
+      assert.equal(err?.message, "out of time");
+      release();
+      await holder;
+      lease.release();
+      const again = await cache.checkout(src);
+      again.release();
+    } finally {
+      up.remove();
+      removeDir(root);
+    }
+  });
+
   it("forwards checkout's signal: an aborted checkout fails", async () => {
     const root = tempDir("signal");
     const { up, base, head } = smallUpstream();

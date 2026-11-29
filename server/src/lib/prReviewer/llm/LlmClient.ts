@@ -62,6 +62,8 @@ export interface ToolLoopRequest<T> {
   maxLookups?: number;
   maxTokens?: number;
   signal?: AbortSignal;
+  /** Called after every model response with the totals so far, so a loop that throws still reports what it spent. */
+  onTurn?(turns: number, usage: TokenUsage): void;
 }
 
 export type ToolLoopResult<T> =

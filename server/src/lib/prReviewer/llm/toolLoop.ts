@@ -105,6 +105,7 @@ export async function runToolLoop<T>(
     req.signal?.throwIfAborted();
     const msg = await send(messages);
     addUsage(usage, msg.usage);
+    req.onTurn?.(turns, { ...usage });
     const calls = msg.content.filter((b) => b.type === "tool_use");
     const answerCall = calls.find((b) => b.name === answer);
     if (answerCall) {

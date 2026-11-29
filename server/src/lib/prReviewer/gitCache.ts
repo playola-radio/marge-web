@@ -296,8 +296,10 @@ export interface CacheLease {
   /**
    * Runs `work` under the directory's lock, the one checkouts take, so
    * concurrent blob fetches into the same repository run one at a time.
+   * Aborting `signal` while `work` still waits for the lock rejects at once
+   * and `work` never runs.
    */
-  withLock<T>(work: () => Promise<T>): Promise<T>;
+  withLock<T>(work: () => Promise<T>, signal?: AbortSignal): Promise<T>;
   /**
    * Unpins the directory and evicts down to the total cap; the last lease
    * out drops a directory left over the per-PR cap (e.g. by hydration).
@@ -388,14 +390,18 @@ export class GitCache {
     };
     this.pin(dir);
     try {
-      await this.withLock(dir, () => this.prepare(src, dir, refs, opts));
+      await this.withLock(
+        dir,
+        () => this.prepare(src, dir, refs, opts),
+        opts.signal,
+      );
       this.touch(dir);
       await this.evict();
       let released = false;
       return {
         dir,
         withSizeCap: (work) => this.withSizeCap(dir, work),
-        withLock: (work) => this.withLock(dir, work),
+        withLock: (work, signal) => this.withLock(dir, work, signal),
         release: () => {
           if (released) return;
           released = true;
@@ -664,9 +670,24 @@ export class GitCache {
     return result;
   }
 
-  private async withLock<T>(key: string, work: () => Promise<T>): Promise<T> {
+  /**
+   * Runs `work` after every earlier holder of `key`'s lock. An abort while
+   * waiting rejects at once and skips `work`; once `work` has started, the
+   * caller waits for it, so the lock is never released early.
+   */
+  private async withLock<T>(
+    key: string,
+    work: () => Promise<T>,
+    signal?: AbortSignal,
+  ): Promise<T> {
     const previous = this.locks.get(key) ?? Promise.resolve();
-    const result = previous.then(work, work);
+    let started = false;
+    const run = () => {
+      signal?.throwIfAborted();
+      started = true;
+      return work();
+    };
+    const result = previous.then(run, run);
     const settled = result.then(
       () => undefined,
       () => undefined,
@@ -675,7 +696,17 @@ export class GitCache {
     void settled.then(() => {
       if (this.locks.get(key) === settled) this.locks.delete(key);
     });
-    return result;
+    if (!signal) return result;
+    return new Promise<T>((resolve, reject) => {
+      const onAbort = () => {
+        if (!started) reject(signal.reason);
+      };
+      signal.addEventListener("abort", onAbort, { once: true });
+      if (signal.aborted) onAbort();
+      result
+        .then(resolve, reject)
+        .finally(() => signal.removeEventListener("abort", onAbort));
+    });
   }
 
   private pin(dir: string): void {

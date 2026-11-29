@@ -419,6 +419,10 @@ export class AskRunner {
         answerTool: ANSWER_LOOP_TOOL,
         maxTokens: ANSWER_MAX_TOKENS,
         signal,
+        onTurn: (n, u) => {
+          turns = n;
+          usage = u;
+        },
         runTool: async (toolName, input) => {
           if (lost) throw new LeaseLostError();
           const call = parseLookup(toolName, input);

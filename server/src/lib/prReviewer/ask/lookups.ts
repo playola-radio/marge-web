@@ -4,6 +4,7 @@ import {
   type CacheLease,
   type Git,
 } from "../gitCache.js";
+import { RESULT_MAX_CHARS } from "../llm/toolLoop.js";
 
 /**
  * Read-only lookups for answering a question (design 004, ported from the
@@ -149,26 +150,32 @@ export class RepoLookups {
         ? Math.max(first, Math.floor(end))
         : cap,
     );
+    // Stop at a line boundary before the tool loop's character cut, so the
+    // recorded range and the "read on" hint match what the model was sent.
     const width = String(last).length;
-    const body = lines
-      .slice(first - 1, last)
-      .map(
-        (l, i) =>
-          `${String(first + i).padStart(width)}  ${clip(l, LINE_MAX_CHARS)}`,
-      );
+    const budget = RESULT_MAX_CHARS - p.length - 200;
+    const body: string[] = [];
+    let used = 0;
+    for (let n = first; n <= last; n++) {
+      const line = `${String(n).padStart(width)}  ${clip(lines[n - 1], LINE_MAX_CHARS)}`;
+      if (body.length > 0 && used + line.length + 1 > budget) break;
+      body.push(line);
+      used += line.length + 1;
+    }
+    const sent = first + body.length - 1;
     const more =
-      last < total
-        ? [`(${total - last} more lines; read on with start=${last + 1})`]
+      sent < total
+        ? [`(${total - sent} more lines; read on with start=${sent + 1})`]
         : [];
     return {
       text: [
-        `${p} at ${ref}, lines ${first}–${last} of ${total}:`,
+        `${p} at ${ref}, lines ${first}–${sent} of ${total}:`,
         ...body,
         ...more,
       ].join("\n"),
       path: p,
       start: first,
-      end: last,
+      end: sent,
     };
   }
 
@@ -360,7 +367,7 @@ export class RepoLookups {
         this.gone = unfetchable(sha);
         throw new LookupError(this.gone);
       }
-    });
+    }, this.opts.signal);
   }
 
   private async missing(oids: string[]): Promise<string[]> {

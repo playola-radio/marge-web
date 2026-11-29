@@ -19,6 +19,7 @@ import {
   RepoLookups,
   SEARCH_MAX_MATCHES,
 } from "./lookups.js";
+import { RESULT_MAX_CHARS } from "../llm/toolLoop.js";
 import { runLookup } from "./tools.js";
 
 function recordingGit(): { git: Git; calls: string[][] } {
@@ -36,7 +37,7 @@ const isNetwork = (argv: string[]) =>
 const numbered = (n: number, word = "line") =>
   Array.from({ length: n }, (_, i) => `${word} ${i + 1}`);
 
-/** An upstream whose PR grows src/long.ts and adds src/new.ts. */
+/** An upstream whose PR grows src/long.ts and adds src/new.ts and src/wide.ts. */
 function upstream() {
   const up = FixtureRepo.create();
   up.commit("base", {
@@ -49,6 +50,7 @@ function upstream() {
   const head = up.commit("grow", {
     "src/long.ts": lines(...numbered(500)),
     "src/new.ts": lines(...numbered(150, "match")),
+    "src/wide.ts": lines(...numbered(400, "w".repeat(100))),
   });
   up.checkout("main");
   return { up, base, head };
@@ -130,6 +132,31 @@ describe("RepoLookups", function () {
       );
       assert.instanceOf(missing, LookupError);
       assert.include(missing!.message, "there is no src/new.ts at base");
+    } finally {
+      await repo.release();
+    }
+  });
+
+  it("stops a read of long lines at a line boundary within the tool result limit", async () => {
+    const repo = lookups(new Git());
+    try {
+      const { result, ran } = await runLookup(repo, {
+        kind: "read",
+        path: "src/wide.ts",
+        ref: "head",
+      });
+      assert.isAtMost(result.content.length, RESULT_MAX_CHARS);
+      assert.isDefined(ran);
+      const end = ran!.kind === "read" ? ran!.end : 0;
+      assert.isAbove(end, 100);
+      assert.isBelow(end, 400);
+      const shown = result.content.split("\n");
+      assert.match(shown.at(-2)!, new RegExp(`^\\s*${end}  w`));
+      assert.include(result.content, `lines 1–${end} of 400:`);
+      assert.equal(
+        shown.at(-1),
+        `(${400 - end} more lines; read on with start=${end + 1})`,
+      );
     } finally {
       await repo.release();
     }

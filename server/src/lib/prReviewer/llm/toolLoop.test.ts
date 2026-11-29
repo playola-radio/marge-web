@@ -162,6 +162,20 @@ describe("runToolLoop", () => {
     }
   });
 
+  it("reports the totals after every response, so a later failure keeps them", async () => {
+    const { send } = scripted([lookupTurn()]);
+    const seen: { turns: number; inputTokens: number }[] = [];
+    const err = await runToolLoop(send, {
+      ...request(),
+      onTurn: (turns, u) => seen.push({ turns, inputTokens: u.inputTokens }),
+    }).then(
+      () => null,
+      (e: unknown) => e as Error,
+    );
+    assert.equal(err?.message, "no turn scripted");
+    assert.deepEqual(seen, [{ turns: 1, inputTokens: 10 }]);
+  });
+
   it("stops before the next request once the signal is aborted", async () => {
     const controller = new AbortController();
     const { send, requests } = scripted([lookupTurn(), answerTurn("late")]);
