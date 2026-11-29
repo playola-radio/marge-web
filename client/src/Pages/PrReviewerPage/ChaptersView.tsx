@@ -87,9 +87,11 @@ export default function ChaptersView({
   const { ask } = api;
   const askNew = useCallback(
     async (anchor: ThreadAnchor, text: string) => {
+      const asking = keyState.current.composer;
       const result = await ask(anchor, text);
       if (result.kind === "ok") {
-        setComposer(null);
+        // Leave alone a composer opened while this question was posting.
+        setComposer((c) => (c === asking ? null : c));
         setThreadOpen(result.thread.id, true);
       }
       return result;

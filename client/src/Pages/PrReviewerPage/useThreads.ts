@@ -104,7 +104,6 @@ export function useThreads(
   const firstLoad = useCallback(async () => {
     setLoad("loading");
     const result = await fetchList();
-    if (!mounted.current) return;
     if (result === "failed") setLoad("error");
     else if (result === "ok") setLoad("ready");
   }, [fetchList]);

@@ -1703,6 +1703,41 @@ describe("asking about a chapter", () => {
     expect(threadGroup("What breaks?")).toHaveTextContent("Asking…");
   });
 
+  test("a composer opened while an earlier question is posting stays open with its draft", async () => {
+    let finish: (t: Thread) => void = () => {};
+    api.ask.mockImplementation(
+      () => new Promise<Thread>((resolve) => (finish = resolve)),
+    );
+    await renderWithThreads();
+    fireEvent.click(lineButton("New line 2"));
+    type(
+      screen.getByRole("textbox", { name: "Ask about these lines…" }),
+      "Why?",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ask about this chapter" }),
+    );
+    const composer = screen.getByRole("group", { name: "Ask about chapter 1" });
+    type(within(composer).getByRole("textbox"), "And this?");
+    await act(async () => {
+      finish(
+        makeThread({
+          id: "t-new-1",
+          anchor: linesAnchor({ start: 2, end: 2 }),
+          chapterNumber: 1,
+          status: "queued",
+          messages: [userMsg("t-new-1-q", "Why?")],
+        }),
+      );
+    });
+    expect(
+      within(
+        screen.getByRole("group", { name: "Ask about chapter 1" }),
+      ).getByRole("textbox"),
+    ).toHaveValue("And this?");
+  });
+
   test("two chapter threads stack oldest first and each collapses to its marker", async () => {
     const anchor = { kind: "chapter" as const, chapterKey: "setup-timeouts" };
     localStorage.setItem(

@@ -262,8 +262,6 @@ export type ThreadMessage = {
   createdAt: string;
 };
 
-export type ThreadStatus = "queued" | "asking" | "answered" | "failed";
-
 export type Thread = {
   id: string;
   runId: string;
@@ -271,7 +269,7 @@ export type Thread = {
   anchor: ThreadAnchor;
   /** 1-based, in the thread's own run's document; null for `general`. */
   chapterNumber: number | null;
-  status: ThreadStatus;
+  status: "queued" | "asking" | "answered" | "failed";
   activity: string | null;
   failure: string | null;
   resolved: boolean;

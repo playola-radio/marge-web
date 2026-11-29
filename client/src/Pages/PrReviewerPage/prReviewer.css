@@ -1385,6 +1385,12 @@
   border-radius: 6px;
   color: var(--prr-ink);
   font: inherit;
+  overflow-wrap: anywhere;
+}
+
+/* Long paths and activity lines wrap inside the rail. */
+.qrow > * {
+  max-width: 100%;
 }
 
 .qrow:hover {
