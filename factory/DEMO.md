@@ -92,17 +92,37 @@ at `/dev-user`. For each Done-when item:
 
 ### Questions (design 004)
 
-Questions need a ready run: open #42 first so its chapters are generated. The server side (PR 1 of 004) has no
-page yet; its endpoints can be driven with `curl` and the dev user's token
-(`curl -X POST http://localhost:3030/v1/auth/dev-login`):
+Questions need a ready run: open #42 first so its chapters are generated (Chapter order). Every answer comes
+from the fake LLM above, so it reads `Fake answer to: …`, written by `fake`, "Checked 1 folder". For each
+Done-when item:
 
-- `POST /v1/pr-reviewer/runs/<runId>/threads` with `{"anchor":{"kind":"general"},"question":"…"}` asks; poll
-  `GET /v1/pr-reviewer/playola-demo/station-scheduler/pulls/42/threads` to see `queued` → `asking` (with the
-  activity line) → `answered`.
-- With `make demo-llm-outage` on, the thread ends `failed`; after `make demo-llm-restore`,
-  `POST …/threads/<threadId>/messages` (Ask again) answers it.
-- Each settled answer logs one `pr_reviewer_ask {…}` line (`docker compose -p marge-demo -f docker-compose.demo.yml
-  logs server | grep pr_reviewer_ask`).
+1. **Lines.** Click a line number in a chapter's diff, shift-click another in the same block, type, **Ask**: the
+   thread shows "Asking… Listing the repo root…", then the answer, without a refresh.
+2. **Follow-up.** Type in the thread's "Ask a follow-up…" box and **Ask**; the answer appends to the same thread.
+3. **Chapter.** **Ask about this chapter** at the card's foot; ask twice to stack two threads.
+4. **Whole PR.** Type in the rail's "Ask anything about this PR…" box and press ⌘↵: the side panel opens. Esc or ✕
+   closes it; its rail row reopens it.
+5. **List and unread.** Collapse a thread (▴) before its answer arrives: the rail row and marker say
+   **Answer ready**; opening it shows **New**.
+6. **Resolve.** **Mark resolved** folds the thread to its marker and its row under "N resolved"; **Reopen** undoes it.
+7. **Refresh.** Ask, reload while it says Asking…: the thread is there and gets its answer.
+8. **Failure.** `make demo-llm-outage`, ask: "Couldn't answer this. The model couldn't be reached." with the
+   question back in the box. `make demo-llm-restore`, then **Ask again**.
+9. **Limits.** Paste over 4,000 characters (counter, ⌘↵ does nothing). Send three rail questions quickly, then a
+   fourth: "You already have 3 questions being answered…" and the text stays.
+10. **Privacy.** In a second browser profile, http://localhost:5180/dev-user?as=second, then #42: no threads.
+11. **New revision.** `make demo-pr-push`, reload: the older-revision banner with the questions note.
+    **Generate for latest**; the rail lists the earlier threads under "N on earlier revisions" (tagged
+    `at <sha>`), and each opens read-only in the side panel.
+12. **Loading.** "Loading your questions…" shows briefly on every visit. To see "Couldn't load your questions."
+    and **Try again**, fail the `…/pulls/42/threads` request in the browser (DevTools → Network → Block request
+    URL), reload, then unblock it and click **Try again**.
+
+The endpoints can also be driven with `curl` and the dev user's token
+(`curl -X POST http://localhost:3030/v1/auth/dev-login`): `POST /v1/pr-reviewer/runs/<runId>/threads` with
+`{"anchor":{"kind":"general"},"question":"…"}` asks, and `GET /v1/pr-reviewer/playola-demo/station-scheduler/pulls/42/threads`
+lists. Each settled answer logs one `pr_reviewer_ask {…}` line (`docker compose -p marge-demo -f
+docker-compose.demo.yml logs server | grep pr_reviewer_ask`).
 
 `make demo-env` resets all of this: the canned repositories, the git cache and the outage switch.
 
