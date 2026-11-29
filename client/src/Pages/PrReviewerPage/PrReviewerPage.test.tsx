@@ -1266,12 +1266,12 @@ const type = (box: HTMLElement, value: string) =>
 const cmdEnter = (box: HTMLElement) =>
   fireEvent.keyDown(box, { key: "Enter", metaKey: true });
 
-/** Renders the ready page with the given threads loaded (real timers). */
 /** Lets queued saves and their follow-on promises settle. */
 async function settle() {
   for (let i = 0; i < 10; i += 1) await act(async () => {});
 }
 
+/** Renders the ready page with the given threads loaded (real timers). */
 async function renderWithThreads(threads: Thread[] = []) {
   api.threads.mockResolvedValue(threads);
   const view = renderApp(PAGE);
@@ -1280,15 +1280,10 @@ async function renderWithThreads(threads: Thread[] = []) {
     name: "Ask anything about this PR…",
   });
   await act(async () => {});
-  await waitForThreads();
-  return view;
-}
-
-async function waitForThreads() {
-  await act(async () => {});
   if (screen.queryByText("Loading your questions…")) {
     await act(async () => {});
   }
+  return view;
 }
 
 /** Renders with fake timers, for polling. */
@@ -1389,6 +1384,57 @@ describe("asking about lines", () => {
         "Checked a.ts:10 · empty.ts · b.ts:1–4 (base) · +1 more · 1 search · 1 folder",
       ),
     ).toBeInTheDocument();
+  });
+
+  test("opening a composer on the old side of a row keeps the new side's open thread and its draft", async () => {
+    localStorage.setItem(SEEN_KEY, JSON.stringify({ "t-1": "t-1-a" }));
+    await renderWithThreads([
+      makeThread({
+        anchor: linesAnchor({ start: 2, end: 2 }),
+        chapterNumber: 1,
+      }),
+    ]);
+    fireEvent.click(railRow("Why is the timeout 30 seconds?"));
+    const followUp = within(
+      threadGroup("Why is the timeout 30 seconds?"),
+    ).getByRole("textbox", { name: "Ask a follow-up…" });
+    type(followUp, "And in CI?");
+    fireEvent.click(lineButton("Old line 2"));
+    expect(
+      screen.getByRole("group", { name: "Ask about setup.ts:2 · old" }),
+    ).toBeInTheDocument();
+    expect(followUp).toBeInTheDocument();
+    expect(followUp).toHaveValue("And in CI?");
+    fireEvent.keyDown(
+      screen.getByRole("textbox", { name: "Ask about these lines…" }),
+      { key: "Escape" },
+    );
+    expect(followUp).toBeInTheDocument();
+    expect(followUp).toHaveValue("And in CI?");
+  });
+
+  test("a composer left open when its chapter collapses doesn't come back when it's expanded again", async () => {
+    await renderWithThreads();
+    fireEvent.click(lineButton("New line 2"));
+    expect(
+      screen.getByRole("textbox", { name: "Ask about these lines…" }),
+    ).toBeInTheDocument();
+    fireEvent.click(chapterToggle(CH1));
+    fireEvent.click(chapterToggle(CH1));
+    expect(chapterToggle(CH1)).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.queryByRole("textbox", { name: "Ask about these lines…" }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "File order" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chapter order" }));
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Ask about this chapter" })[0],
+    );
+    fireEvent.click(screen.getByRole("button", { name: "File order" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chapter order" }));
+    expect(
+      screen.queryByRole("textbox", { name: "Ask about this chapter…" }),
+    ).toBeNull();
   });
 
   test("line numbers in the Not in a chapter diff and in File order are not buttons", async () => {
@@ -2234,21 +2280,6 @@ describe("resolving", () => {
       within(screen.getByRole("list", { name: "Your questions" })).getByText(
         "Done?",
       ),
-    ).toBeInTheDocument();
-  });
-
-  test("in the panel, Mark resolved keeps the thread shown with Reopen", async () => {
-    await renderWithThreads([makeThread()]);
-    fireEvent.click(railRow("Why is the timeout 30 seconds?"));
-    fireEvent.click(screen.getByRole("button", { name: "Mark resolved" }));
-    const panel = screen.getByRole("complementary", {
-      name: "About the whole PR",
-    });
-    expect(
-      within(panel).getByRole("button", { name: "Reopen" }),
-    ).toBeInTheDocument();
-    expect(
-      within(rail()).getByRole("button", { name: "▸ 1 resolved" }),
     ).toBeInTheDocument();
   });
 

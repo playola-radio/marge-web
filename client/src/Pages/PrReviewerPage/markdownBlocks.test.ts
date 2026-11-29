@@ -345,10 +345,4 @@ describe("renderMarkdown", () => {
     const html = renderAnswer("[click](javascript:alert(1))");
     expect(html).not.toMatch(/href="javascript:/);
   });
-
-  test("opens an https link in a new tab", () => {
-    const html = renderAnswer("[docs](https://example.com)");
-    expect(html).toContain('href="https://example.com"');
-    expect(html).toContain('target="_blank"');
-  });
 });

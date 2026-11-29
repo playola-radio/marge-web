@@ -83,6 +83,8 @@ export function useThreads(
     } catch (error) {
       if (!mounted.current) return "dropped";
       if (signedOut(error)) return "dropped";
+      // A newer list request has taken over (a remount's first load).
+      if (counter.current !== mine) return "dropped";
       return "failed";
     }
   }, [org, prNumber, repo, signedOut]);
@@ -101,10 +103,7 @@ export function useThreads(
 
   const firstLoad = useCallback(async () => {
     setLoad("loading");
-    let result = await fetchList();
-    // A list dropped for a racing request is simply read again.
-    for (let i = 0; i < 3 && result === "dropped" && mounted.current; i += 1)
-      result = await fetchList();
+    const result = await fetchList();
     if (!mounted.current) return;
     if (result === "failed") setLoad("error");
     else if (result === "ok") setLoad("ready");
@@ -138,15 +137,14 @@ export function useThreads(
     }
   }, []);
 
-  const merge = useCallback((thread: Thread, first: boolean) => {
+  const merge = useCallback((thread: Thread) => {
     setStored((prev) => {
       const at = prev.findIndex((t) => t.id === thread.id);
       let next: Thread[];
       if (at >= 0) {
         next = [...prev];
         next[at] = thread;
-      } else if (first) next = [thread, ...prev];
-      else next = [...prev, thread];
+      } else next = [thread, ...prev];
       storedRef.current = next;
       return next;
     });
@@ -166,7 +164,7 @@ export function useThreads(
     async (anchor: ThreadAnchor, question: string): Promise<AskResult> => {
       try {
         const thread = await mutate(() => askThread(runId, anchor, question));
-        if (mounted.current) merge(thread, true);
+        if (mounted.current) merge(thread);
         return { kind: "ok", thread };
       } catch (error) {
         return resultOf(error);
@@ -181,7 +179,7 @@ export function useThreads(
         const thread = await mutate(() =>
           postMessage(runId, threadId, question),
         );
-        if (mounted.current) merge(thread, false);
+        if (mounted.current) merge(thread);
         return { kind: "ok", thread };
       } catch (error) {
         return resultOf(error);

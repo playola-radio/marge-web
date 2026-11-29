@@ -182,6 +182,14 @@ export default function ChaptersView({
     setCurrent(next?.key ?? null);
   };
 
+  // A composer whose chapter is folded away or out of view closes, so it
+  // doesn't come back (and take focus) when the chapter shows again.
+  useEffect(() => {
+    if (!composer) return;
+    if (order !== "chapter" || !expanded.has(composer.chapterKey))
+      setComposer(null);
+  }, [composer, expanded, order]);
+
   const reviewedCount = doc.chapters.filter((c) => reviewed.has(c.key)).length;
 
   /** A rail row: jump to a line or chapter thread in place, or open the panel. */
@@ -562,8 +570,7 @@ function ChapterFoot({
   expanded: boolean;
   onExpand: () => void;
 }) {
-  const ask = useAsk();
-  if (!ask) return null;
+  const ask = useAsk()!;
   const threads = ask.api.current
     .filter(
       (t) => t.anchor.kind === "chapter" && t.anchor.chapterKey === chapter.key,

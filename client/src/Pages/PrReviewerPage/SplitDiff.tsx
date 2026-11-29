@@ -157,11 +157,22 @@ function Rows({
       {splitRows(lines).map((row, i) => {
         const oldNo = row.left?.oldNo;
         const newNo = row.right?.newNo;
+        // Keyed by side, so one side's slot opening doesn't remount the other.
         const after = renderAfterRow
-          ? [
-              oldNo !== undefined ? renderAfterRow("old", oldNo) : null,
-              newNo !== undefined ? renderAfterRow("new", newNo) : null,
-            ].filter((n) => n !== null && n !== undefined && n !== false)
+          ? (
+              [
+                ["old", oldNo],
+                ["new", newNo],
+              ] as const
+            )
+              .map(([side, no]) => ({
+                side,
+                node: no !== undefined ? renderAfterRow(side, no) : null,
+              }))
+              .filter(
+                ({ node }) =>
+                  node !== null && node !== undefined && node !== false,
+              )
           : [];
         return (
           <Fragment key={i}>
@@ -185,8 +196,8 @@ function Rows({
                 selection={selection}
               />
             </div>
-            {after.map((node, k) => (
-              <div key={k} className="diff__slot">
+            {after.map(({ side, node }) => (
+              <div key={side} className="diff__slot">
                 {node}
               </div>
             ))}

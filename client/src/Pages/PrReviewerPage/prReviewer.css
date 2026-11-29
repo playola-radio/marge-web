@@ -1309,7 +1309,6 @@
   color: #d1242f;
 }
 
-.thread-status--asking,
 .thread-status--done {
   color: var(--prr-muted);
 }

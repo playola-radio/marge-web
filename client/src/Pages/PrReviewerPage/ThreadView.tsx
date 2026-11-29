@@ -51,15 +51,10 @@ export default function ThreadView({
 }) {
   const latest = latestAnswerId(thread);
   const [newShownFor, setNewShownFor] = useState<string | null>(null);
-  const shownId = useRef(thread.id);
   const root = useRef<HTMLDivElement>(null);
 
   // New shows for this viewing of an unseen answer, which counts as seen.
   useEffect(() => {
-    if (shownId.current !== thread.id) {
-      shownId.current = thread.id;
-      setNewShownFor(null);
-    }
     if (collapsed || thread.status !== "answered") {
       setNewShownFor(null);
       return;
@@ -70,7 +65,7 @@ export default function ThreadView({
     }
     // onSeen is a fresh closure each render; the thread's state decides.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [collapsed, thread.id, thread.status, unread, latest]);
+  }, [collapsed, thread.status, unread, latest]);
 
   useEffect(() => {
     if (jumpNonce === undefined) return;
@@ -84,28 +79,26 @@ export default function ThreadView({
   if (collapsed) {
     const word = statusWord(thread, unread);
     return (
-      <div ref={root} className="thread-marker-wrap">
-        <button
-          type="button"
-          className={`thread-marker${unread ? " thread-marker--unread" : ""}`}
-          aria-expanded="false"
-          onClick={onToggle}
+      <button
+        type="button"
+        className={`thread-marker${unread ? " thread-marker--unread" : ""}`}
+        aria-expanded="false"
+        onClick={onToggle}
+      >
+        {unread ? <span className="unread-dot" aria-label="Unread" /> : null}
+        <span className="thread-marker__icon" aria-hidden="true">
+          💬
+        </span>
+        <span className="thread-marker__question">{question}</span>
+        <span
+          className={`thread-marker__status thread-status--${statusClass(word)}`}
         >
-          {unread ? <span className="unread-dot" aria-label="Unread" /> : null}
-          <span className="thread-marker__icon" aria-hidden="true">
-            💬
-          </span>
-          <span className="thread-marker__question">{question}</span>
-          <span
-            className={`thread-marker__status thread-status--${statusClass(word)}`}
-          >
-            {word}
-          </span>
-          <span className="thread-marker__caret" aria-hidden="true">
-            ▾
-          </span>
-        </button>
-      </div>
+          {word}
+        </span>
+        <span className="thread-marker__caret" aria-hidden="true">
+          ▾
+        </span>
+      </button>
     );
   }
 
@@ -261,8 +254,6 @@ function statusClass(word: string): string {
       return "ready";
     case "Couldn't answer":
       return "failed";
-    case "Asking…":
-      return "asking";
     default:
       return "done";
   }

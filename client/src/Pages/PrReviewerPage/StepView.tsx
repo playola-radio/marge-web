@@ -26,6 +26,8 @@ type BlockAsk = {
   openLineFor: (hunk: DiffHunk) => OpenLine | undefined;
   /** Set while a rail jump targets a thread in this block. */
   jumpNonce?: number;
+  /** Closes the line composer if it's open in this block. */
+  closeComposer: () => void;
 };
 
 const rowIn = (hunk: DiffHunk, side: Side, lineNo: number) =>
@@ -48,14 +50,13 @@ export default function StepView({
   index: DocIndex;
   roleOf: RoleOf;
   runId: string;
-  chapterKey?: string;
-  stepIdx?: number;
-  chapterNumber?: number;
+  chapterKey: string;
+  stepIdx: number;
+  chapterNumber: number;
 }) {
   const blocks = useMemo(() => stepBlocks(index, step), [index, step]);
-  const ask = useAsk();
-  const askFor = (blockIdx: number): BlockAsk | undefined => {
-    if (!ask || chapterKey === undefined || stepIdx === undefined) return;
+  const ask = useAsk()!;
+  const askFor = (blockIdx: number): BlockAsk => {
     const { api, composer, expanded, jump } = ask;
     // Each line thread renders once: under its row in the first block of
     // this step that shows that file and row.
@@ -138,7 +139,7 @@ export default function StepView({
             {composerHere ? (
               <LineComposer
                 composer={composerHere}
-                chapterNumber={chapterNumber ?? 0}
+                chapterNumber={chapterNumber}
               />
             ) : null}
           </div>
@@ -152,6 +153,9 @@ export default function StepView({
           : undefined;
       },
       jumpNonce: jumped ? jump!.nonce : undefined,
+      closeComposer: () => {
+        if (open) ask.setComposer(null);
+      },
     };
   };
   return (
@@ -214,7 +218,7 @@ function CodeBlock({
   block: StepBlock;
   index: DocIndex;
   roleOf: RoleOf;
-  ask?: BlockAsk;
+  ask: BlockAsk;
 }) {
   return (
     <div className="block">
@@ -231,7 +235,7 @@ function CodeDiff({
 }: {
   block: StepBlock;
   roleOf: RoleOf;
-  ask?: BlockAsk;
+  ask: BlockAsk;
 }) {
   const focus = useMemo(() => new Set(block.runIds), [block.runIds]);
   if (block.hunks.length === 0) {
@@ -251,9 +255,9 @@ function CodeDiff({
           hunk={hunk}
           roleOf={roleOf}
           focus={focus}
-          selection={ask?.selection}
-          renderAfterRow={ask?.renderAfterRow}
-          openLine={ask?.openLineFor(hunk)}
+          selection={ask.selection}
+          renderAfterRow={ask.renderAfterRow}
+          openLine={ask.openLineFor(hunk)}
         />
       ))}
     </>
@@ -272,11 +276,11 @@ function MarkdownBlockView({
   index: DocIndex;
   roleOf: RoleOf;
   runId: string;
-  ask?: BlockAsk;
+  ask: BlockAsk;
 }) {
   const [mode, setMode] = useState<"rendered" | "code">("rendered");
   const [renderAttempt, setRenderAttempt] = useState(0);
-  const jumpNonce = ask?.jumpNonce;
+  const jumpNonce = ask.jumpNonce;
   useEffect(() => {
     // A rail jump to a line thread here shows the block as code.
     if (jumpNonce !== undefined) setMode("code");
@@ -291,6 +295,7 @@ function MarkdownBlockView({
             onClick={() => {
               setMode("rendered");
               setRenderAttempt((n) => n + 1);
+              ask.closeComposer();
             }}
           >
             Rendered
@@ -330,7 +335,7 @@ function RenderedMarkdown({
   roleOf: RoleOf;
   runId: string;
   attempt: number;
-  ask?: BlockAsk;
+  ask: BlockAsk;
 }) {
   const { file, reload } = useMarkdownFile(runId, block.path);
   const seen = useRef(attempt);
