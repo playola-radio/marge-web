@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import type {
   FactoryBuild,
   FactoryCatalog,
@@ -9,7 +10,6 @@ import {
   roleClass,
   statusOf,
 } from "../../utils/factoryOverview";
-import { ExternalLinkIcon } from "../Icons/Icons";
 
 const EDGE_ROLES = ["attention", "failure", "quiet"];
 const HOUR_MS = 60 * 60 * 1000;
@@ -45,7 +45,7 @@ export default function BuildRow({
       : status.label;
   const title = `${build.designNumber} ${build.designName}`;
   const prText = `PR ${build.pr.position} of ${build.pr.total}`;
-  const showLink = status.role === "attention" && build.pr.url !== null;
+  const showLink = status.role === "attention" && build.pr.number !== null;
 
   const className = [
     "build-row",
@@ -99,16 +99,12 @@ export default function BuildRow({
       <div className="build-row__news">{`${formatAge(newsAge)} ago`}</div>
       {showLink && (
         <div className="build-row__action">
-          <a
+          <Link
             className="open-pr"
-            href={build.pr.url!}
-            target="_blank"
-            rel="noopener noreferrer"
+            to={`/pr-reviewer/${build.repo}/pulls/${build.pr.number}`}
           >
-            <ExternalLinkIcon size={18} />
             {`Open PR #${build.pr.number}`}
-            <span aria-hidden="true"> ↗</span>
-          </a>
+          </Link>
         </div>
       )}
     </li>
