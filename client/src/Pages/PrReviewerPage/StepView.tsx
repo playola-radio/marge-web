@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Step } from "../../Services/PrReviewerService";
+import type { DiffHunk, Step, Thread } from "../../Services/PrReviewerService";
 import {
   isMarkdownBlock,
   runStats,
@@ -10,7 +10,29 @@ import {
 } from "./diffModel";
 import { markdownView, type MdItem } from "./markdownBlocks";
 import { useMarkdownFile } from "./markdownFiles";
-import SplitDiff from "./SplitDiff";
+import SplitDiff, {
+  type LineSelection,
+  type OpenLine,
+  type RenderAfterRow,
+  type Side,
+} from "./SplitDiff";
+import { useAsk } from "./askContext";
+import { InlineThread, LineComposer } from "./AskPieces";
+
+/** What one diff block's hunks get for asking about lines. */
+type BlockAsk = {
+  selection: LineSelection;
+  renderAfterRow: RenderAfterRow;
+  openLineFor: (hunk: DiffHunk) => OpenLine | undefined;
+  /** Set while a rail jump targets a thread in this block. */
+  jumpNonce?: number;
+};
+
+const rowIn = (hunk: DiffHunk, side: Side, lineNo: number) =>
+  hunk.lines.some((l) => (side === "old" ? l.oldNo : l.newNo) === lineNo);
+
+const byOldest = (a: Thread, b: Thread) =>
+  Date.parse(a.createdAt) - Date.parse(b.createdAt);
 
 /** One step: its explanation, then one diff block per file it touches. */
 export default function StepView({
@@ -18,13 +40,120 @@ export default function StepView({
   index,
   roleOf,
   runId,
+  chapterKey,
+  stepIdx,
+  chapterNumber,
 }: {
   step: Step;
   index: DocIndex;
   roleOf: RoleOf;
   runId: string;
+  chapterKey?: string;
+  stepIdx?: number;
+  chapterNumber?: number;
 }) {
   const blocks = useMemo(() => stepBlocks(index, step), [index, step]);
+  const ask = useAsk();
+  const askFor = (blockIdx: number): BlockAsk | undefined => {
+    if (!ask || chapterKey === undefined || stepIdx === undefined) return;
+    const { api, composer, expanded, jump } = ask;
+    // Each line thread renders once: under its row in the first block of
+    // this step that shows that file and row.
+    const owned = api.current
+      .filter((t) => {
+        const a = t.anchor;
+        if (a.kind !== "lines" || a.chapterKey !== chapterKey) return false;
+        if (a.step !== stepIdx) return false;
+        const owner = blocks.findIndex(
+          (b) =>
+            b.path === a.path && b.hunks.some((h) => rowIn(h, a.side, a.end)),
+        );
+        return owner === blockIdx;
+      })
+      .sort(byOldest);
+    const block = blocks[blockIdx];
+    const open =
+      composer?.kind === "lines" &&
+      composer.chapterKey === chapterKey &&
+      composer.step === stepIdx &&
+      composer.blockIndex === blockIdx
+        ? composer
+        : null;
+    const jumped = jump ? owned.find((t) => t.id === jump.threadId) : undefined;
+    return {
+      selection: {
+        disabled: api.load !== "ready",
+        isMarked: (side, lineNo) => {
+          if (open && open.side === side) {
+            if (lineNo >= open.start && lineNo <= open.end) return true;
+          }
+          return owned.some((t) => {
+            const a = t.anchor;
+            return (
+              a.kind === "lines" &&
+              expanded.has(t.id) &&
+              a.side === side &&
+              lineNo >= a.start &&
+              lineNo <= a.end
+            );
+          });
+        },
+        onLineClick: (side, lineNo, extend) => {
+          if (extend && open && open.side === side) {
+            ask.setComposer({
+              ...open,
+              start: Math.min(open.from, lineNo),
+              end: Math.max(open.from, lineNo),
+            });
+            return;
+          }
+          ask.setComposer({
+            kind: "lines",
+            chapterKey,
+            step: stepIdx,
+            blockIndex: blockIdx,
+            path: block.path,
+            side,
+            start: lineNo,
+            end: lineNo,
+            from: lineNo,
+          });
+        },
+      },
+      renderAfterRow: (side, lineNo) => {
+        const here = owned.filter(
+          (t) =>
+            t.anchor.kind === "lines" &&
+            t.anchor.side === side &&
+            t.anchor.end === lineNo,
+        );
+        const composerHere =
+          open && open.side === side && open.end === lineNo ? open : null;
+        if (here.length === 0 && !composerHere) return null;
+        return (
+          <div className="inline-threads">
+            {here.map((t) => (
+              <InlineThread key={t.id} thread={t} />
+            ))}
+            {composerHere ? (
+              <LineComposer
+                composer={composerHere}
+                chapterNumber={chapterNumber ?? 0}
+              />
+            ) : null}
+          </div>
+        );
+      },
+      openLineFor: (hunk) => {
+        if (!jump || !jumped || jumped.anchor.kind !== "lines") return;
+        const { side, end } = jumped.anchor;
+        return rowIn(hunk, side, end)
+          ? { side, lineNo: end, nonce: jump.nonce }
+          : undefined;
+      },
+      jumpNonce: jumped ? jump!.nonce : undefined,
+    };
+  };
   return (
     <li className="step">
       {step.explanation ? (
@@ -38,6 +167,7 @@ export default function StepView({
             index={index}
             roleOf={roleOf}
             runId={runId}
+            ask={askFor(i)}
           />
         ) : (
           <CodeBlock
@@ -45,6 +175,7 @@ export default function StepView({
             block={block}
             index={index}
             roleOf={roleOf}
+            ask={askFor(i)}
           />
         ),
       )}
@@ -78,20 +209,30 @@ function CodeBlock({
   block,
   index,
   roleOf,
+  ask,
 }: {
   block: StepBlock;
   index: DocIndex;
   roleOf: RoleOf;
+  ask?: BlockAsk;
 }) {
   return (
     <div className="block">
       <BlockHead block={block} index={index} />
-      <CodeDiff block={block} roleOf={roleOf} />
+      <CodeDiff block={block} roleOf={roleOf} ask={ask} />
     </div>
   );
 }
 
-function CodeDiff({ block, roleOf }: { block: StepBlock; roleOf: RoleOf }) {
+function CodeDiff({
+  block,
+  roleOf,
+  ask,
+}: {
+  block: StepBlock;
+  roleOf: RoleOf;
+  ask?: BlockAsk;
+}) {
   const focus = useMemo(() => new Set(block.runIds), [block.runIds]);
   if (block.hunks.length === 0) {
     return (
@@ -105,7 +246,15 @@ function CodeDiff({ block, roleOf }: { block: StepBlock; roleOf: RoleOf }) {
   return (
     <>
       {block.hunks.map((hunk, i) => (
-        <SplitDiff key={i} hunk={hunk} roleOf={roleOf} focus={focus} />
+        <SplitDiff
+          key={i}
+          hunk={hunk}
+          roleOf={roleOf}
+          focus={focus}
+          selection={ask?.selection}
+          renderAfterRow={ask?.renderAfterRow}
+          openLine={ask?.openLineFor(hunk)}
+        />
       ))}
     </>
   );
@@ -117,14 +266,21 @@ function MarkdownBlockView({
   index,
   roleOf,
   runId,
+  ask,
 }: {
   block: StepBlock;
   index: DocIndex;
   roleOf: RoleOf;
   runId: string;
+  ask?: BlockAsk;
 }) {
   const [mode, setMode] = useState<"rendered" | "code">("rendered");
   const [renderAttempt, setRenderAttempt] = useState(0);
+  const jumpNonce = ask?.jumpNonce;
+  useEffect(() => {
+    // A rail jump to a line thread here shows the block as code.
+    if (jumpNonce !== undefined) setMode("code");
+  }, [jumpNonce]);
   return (
     <div className="block">
       <BlockHead block={block} index={index}>
@@ -154,9 +310,10 @@ function MarkdownBlockView({
           roleOf={roleOf}
           runId={runId}
           attempt={renderAttempt}
+          ask={ask}
         />
       ) : (
-        <CodeDiff block={block} roleOf={roleOf} />
+        <CodeDiff block={block} roleOf={roleOf} ask={ask} />
       )}
     </div>
   );
@@ -167,11 +324,13 @@ function RenderedMarkdown({
   roleOf,
   runId,
   attempt,
+  ask,
 }: {
   block: StepBlock;
   roleOf: RoleOf;
   runId: string;
   attempt: number;
+  ask?: BlockAsk;
 }) {
   const { file, reload } = useMarkdownFile(runId, block.path);
   const seen = useRef(attempt);
@@ -201,7 +360,7 @@ function RenderedMarkdown({
           Couldn't render this file:{" "}
           {file.kind === "failed" ? file.reason : "unknown error"}.
         </p>
-        <CodeDiff block={block} roleOf={roleOf} />
+        <CodeDiff block={block} roleOf={roleOf} ask={ask} />
       </>
     );
   }
