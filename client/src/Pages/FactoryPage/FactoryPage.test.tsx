@@ -328,13 +328,14 @@ describe("normal", () => {
       .getAllByRole("link")
       .filter((link) => /Open PR/.test(link.textContent ?? ""));
     expect(links).toHaveLength(1);
-    const link = screen.getByRole("link", { name: "Open PR #812" });
-    expect(link).toHaveAttribute(
+  });
+
+  test("the Open PR link opens the PR's chapters in the reviewer", async () => {
+    await renderLoaded();
+    expect(screen.getByRole("link", { name: "Open PR #812" })).toHaveAttribute(
       "href",
-      "https://github.com/playola-radio/playola/pull/812",
+      "/pr-reviewer/playola-radio/playola/pulls/812",
     );
-    expect(link).toHaveAttribute("target", "_blank");
-    expect(link.getAttribute("rel")).toContain("noopener");
   });
 
   test("a needs_you build without a PR url shows no link", async () => {
