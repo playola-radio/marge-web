@@ -22,17 +22,77 @@ export type StructuredResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: string };
 
+/** A tool the model may call in a tool loop. */
+export interface LoopTool<T = unknown> {
+  name: string;
+  description: string;
+  schema: ZodType<T>;
+}
+
+/** One text block of the loop's first user message; `cache` marks it for prompt caching. */
+export interface UserBlock {
+  text: string;
+  cache?: boolean;
+}
+
+/** What a lookup tool returns to the model. */
+export interface ToolResult {
+  content: string;
+  isError?: boolean;
+}
+
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheCreationInputTokens: number;
+  cacheReadInputTokens: number;
+}
+
+/**
+ * A question answered with lookups (design 004): the model may call the
+ * lookup tools, whose results go back to it, until it calls `answerTool`.
+ */
+export interface ToolLoopRequest<T> {
+  system: string;
+  user: UserBlock[];
+  lookupTools: LoopTool[];
+  answerTool: LoopTool<T>;
+  /** Runs one lookup; may throw (e.g. a lost lease), which ends the loop. */
+  runTool(name: string, input: unknown): Promise<ToolResult>;
+  maxLookups?: number;
+  maxTokens?: number;
+  signal?: AbortSignal;
+}
+
+export type ToolLoopResult<T> =
+  | { ok: true; value: T; turns: number; usage: TokenUsage }
+  | {
+      ok: false;
+      /** The model's final text, when it answered without the answer tool. */
+      text: string;
+      error: string;
+      stopReason: string | null;
+      turns: number;
+      usage: TokenUsage;
+    };
+
 export interface LlmClient {
   readonly model: string;
   readonly effort: string;
   structured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>>;
+  toolLoop<T>(req: ToolLoopRequest<T>): Promise<ToolLoopResult<T>>;
 }
+
+/** Why a request failed, when a caller acts on it. */
+export type LlmRequestErrorCode = "timeout" | "prompt_too_long";
 
 /** A network, auth or API failure: it aborts the attempt and never falls back. */
 export class LlmRequestError extends Error {
-  constructor(message: string) {
+  readonly code?: LlmRequestErrorCode;
+  constructor(message: string, code?: LlmRequestErrorCode) {
     super(message);
     this.name = "LlmRequestError";
+    this.code = code;
   }
 }
 
