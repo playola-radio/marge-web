@@ -187,4 +187,4 @@ Once merged, a reader on a ready PR can select diff lines, use Ask about this ch
 - 11. On a new revision of the PR, my earlier threads are listed under "on earlier revisions" tagged with their sha and open read-only in the side panel.
 - 12. While questions load the rail says "Loading your questions…"; if loading fails it says "Couldn't load your questions." with Try again, and the chapters stay readable.
 
-<!-- factory: finished plan for design 723e3ec88bc1fcb5c529c9481e5563dec0c0d56167eda8efae758853a1999fa6, plan 255493891bec01321d8b552559133399dde0ebaca54f0aa78ab7af847c6f626d. Any edit to this file or the design undoes it; run "factory finalize" again. -->
+<!-- factory: finished plan for design c11ec4c240a6db4d947fdbff49d3477288528d25b4b75e1ab16557d4da3847e9, plan 46243ea1f041e7bc2d66b1198329954f03c04fdaf24ffd486aa11a4a7d0b3abd. Any edit to this file or the design undoes it; run "factory finalize" again. -->
