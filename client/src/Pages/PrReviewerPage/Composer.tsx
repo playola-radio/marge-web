@@ -58,12 +58,14 @@ export default function Composer({
 
   const send = async () => {
     if (!canSend) return;
+    const sent = text;
     setBusy(true);
     setError(null);
     const result = await onSubmit(trimmed);
     if (!mounted.current) return;
     setBusy(false);
-    if (result.kind === "ok") setText("");
+    // Clear only what was sent: text typed while it was sending stays.
+    if (result.kind === "ok") setText((now) => (now === sent ? "" : now));
     else setError(result.kind === "too_many" ? TOO_MANY : FAILED);
   };
 

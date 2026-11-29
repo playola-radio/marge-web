@@ -1841,6 +1841,14 @@ describe("the whole-PR panel", () => {
     ).toBeNull();
   });
 
+  test("opening the panel moves keyboard focus to its Close button", async () => {
+    await renderWithThreads([makeThread()]);
+    const row = railRow("Why is the timeout 30 seconds?");
+    row.focus();
+    fireEvent.click(row);
+    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
+  });
+
   test("with the panel open and a composer focused, Esc clears the composer and leaves the panel; a second Esc closes the panel", async () => {
     await renderWithThreads([makeThread()]);
     fireEvent.click(railRow("Why is the timeout 30 seconds?"));
@@ -2447,6 +2455,29 @@ describe("ask boxes", () => {
     api.ask.mockReturnValueOnce(new Promise(() => {}));
     fireEvent.click(askButton());
     expect(askButton()).toBeDisabled();
+  });
+
+  test("text typed into the rail box while a question is sending stays once it is sent", async () => {
+    let finish: (t: Thread) => void = () => {};
+    api.ask.mockImplementation(
+      () => new Promise<Thread>((resolve) => (finish = resolve)),
+    );
+    await renderWithThreads();
+    type(railBox(), "Is this safe to deploy?");
+    cmdEnter(railBox());
+    type(railBox(), "And what about rollback?");
+    await act(async () => {
+      finish(
+        makeThread({
+          id: "t-new-1",
+          anchor: { kind: "general" },
+          chapterNumber: null,
+          status: "queued",
+          messages: [userMsg("t-new-1-q", "Is this safe to deploy?")],
+        }),
+      );
+    });
+    expect(railBox()).toHaveValue("And what about rollback?");
   });
 
   test("in a follow-up box: a 429 keeps the text with the note", async () => {

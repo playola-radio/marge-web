@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { Thread } from "../../Services/PrReviewerService";
 import { shortSha } from "./diffModel";
 import { panelTitle } from "./threadLabels";
@@ -28,6 +29,11 @@ export default function ThreadPanel({
   onSeen: () => void;
 }) {
   const title = panelTitle(thread);
+  // Move keyboard focus into the panel when it opens or shows another thread.
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeButton.current?.focus();
+  }, [thread.id]);
   return (
     <aside className="thread-panel" aria-label={title}>
       <div className="thread-panel__head">
@@ -41,6 +47,7 @@ export default function ThreadPanel({
           ) : null}
         </div>
         <button
+          ref={closeButton}
           type="button"
           className="thread-panel__close"
           aria-label="Close"
