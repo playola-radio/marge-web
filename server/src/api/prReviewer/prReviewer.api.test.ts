@@ -188,6 +188,7 @@ const dbUrl = process.env.DATABASE_URL;
       wake: () => {
         wakes += 1;
       },
+      wakeAsk: () => undefined,
     });
   });
   afterEach(async () => {

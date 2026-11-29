@@ -22,6 +22,7 @@ async function main(): Promise<void> {
       sequelize: reviewer.sequelize,
       github: reviewer.github,
       wake: () => reviewer.runner.wake(),
+      wakeAsk: () => reviewer.askRunner.wake(),
     },
   });
   app.listen(config.port, () => {

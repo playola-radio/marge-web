@@ -16,6 +16,8 @@ export interface PrReviewerDeps {
   github: Pick<GitHubSource, "resolvePullRequest">;
   /** Tells the runner a run was just enqueued, so it checks now instead of at its next poll. */
   wake: () => void;
+  /** Tells the ask worker a question was just queued. */
+  wakeAsk: () => void;
 }
 
 interface RunRecord {

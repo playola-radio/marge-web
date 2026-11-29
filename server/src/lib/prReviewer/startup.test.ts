@@ -7,6 +7,7 @@ import jwt from "jsonwebtoken";
 import { Sequelize } from "sequelize";
 import { FakeGitHub } from "./fakeGitHub.js";
 import { startPrReviewer } from "./index.js";
+import { refuseLiveThreads } from "./ask/askRunner.test.js";
 import { refuseLiveRuns } from "./runner.test.js";
 
 const serverDir = fileURLToPath(new URL("../../..", import.meta.url));
@@ -146,6 +147,7 @@ describe("PR reviewer startup", () => {
       let reviewer: ReturnType<typeof startPrReviewer> | undefined;
       try {
         await refuseLiveRuns(sequelize);
+        await refuseLiveThreads(sequelize);
         reviewer = startPrReviewer(
           { PR_REVIEWER_GITHUB: "fake", PR_REVIEWER_LLM: "fake" },
           { log: (m) => logs.push(m), sequelize },
@@ -154,6 +156,7 @@ describe("PR reviewer startup", () => {
         assert.include(logs, "pr_reviewer_on model=fake");
       } finally {
         await reviewer?.runner.stop();
+        await reviewer?.askRunner.stop();
         await sequelize.close();
       }
     },
