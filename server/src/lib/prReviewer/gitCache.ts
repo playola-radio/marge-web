@@ -25,6 +25,8 @@ export interface GitSpawnOptions {
   env: NodeJS.ProcessEnv;
   /** Kills git past this deadline (default GIT_TIMEOUT_MS). */
   timeoutMs?: number;
+  /** Kills git (rejecting with GitOutputTooLargeError) once stdout passes this. */
+  maxBytes?: number;
 }
 
 /**
@@ -63,7 +65,19 @@ export const spawnGit: GitSpawn = (argv, opts) =>
     opts.signal?.addEventListener("abort", killGroup, { once: true });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
-    child.stdout.on("data", (d: Buffer) => out.push(d));
+    let outBytes = 0;
+    let tooLarge = false;
+    child.stdout.on("data", (d: Buffer) => {
+      if (tooLarge) return;
+      outBytes += d.length;
+      if (opts.maxBytes !== undefined && outBytes > opts.maxBytes) {
+        tooLarge = true;
+        out.length = 0;
+        killGroup();
+        return;
+      }
+      out.push(d);
+    });
     child.stderr.on("data", (d: Buffer) => err.push(d));
     child.stdin.on("error", () => undefined); // git may exit before reading stdin
     // Settle only on `close`, so a caller cleaning up after an abort never
@@ -76,22 +90,49 @@ export const spawnGit: GitSpawn = (argv, opts) =>
       if (opts.signal?.aborted)
         return reject(opts.signal.reason ?? new Error("git aborted"));
       if (spawnError) return reject(spawnError);
+      if (tooLarge)
+        return reject(
+          new GitOutputTooLargeError(
+            `git ${argv.join(" ")} printed more than ${opts.maxBytes} bytes`,
+          ),
+        );
       if (code === 0) return resolve(Buffer.concat(out));
       const stderr = Buffer.concat(err).toString("utf8");
       reject(
-        new Error(
+        new GitError(
           `git ${argv.join(" ")} failed (${code ?? signal}): ${stderr.trim()}`,
+          { exitCode: code, stderr },
         ),
       );
     });
     child.stdin.end(opts.input ?? "");
   });
 
-/** A git failure whose message has every credential redacted. */
+/**
+ * A git failure. Once out of `Git.runRaw`, its message and stderr have every
+ * credential redacted. `exitCode` is git's exit status (null when it was
+ * killed or never ran), so callers can tell `git grep`'s "no matches" (1)
+ * from a refused pattern (128).
+ */
 export class GitError extends Error {
-  constructor(message: string) {
+  readonly exitCode: number | null;
+  readonly stderr: string;
+  constructor(
+    message: string,
+    details: { exitCode?: number | null; stderr?: string } = {},
+  ) {
     super(message);
     this.name = "GitError";
+    this.exitCode = details.exitCode ?? null;
+    this.stderr = details.stderr ?? "";
+  }
+}
+
+/** A command's stdout passed its `maxBytes`; git was killed. */
+export class GitOutputTooLargeError extends GitError {
+  constructor(message: string) {
+    super(message);
+    this.name = "GitOutputTooLargeError";
   }
 }
 
@@ -142,6 +183,10 @@ export interface GitRunOptions {
   auth?: () => Promise<string>;
   input?: string;
   signal?: AbortSignal;
+  /** Kills git past this deadline (default GIT_TIMEOUT_MS). */
+  timeoutMs?: number;
+  /** Kills git once its stdout passes this (GitOutputTooLargeError). */
+  maxBytes?: number;
 }
 
 export class Git {
@@ -168,12 +213,24 @@ export class Git {
         input: opts.input,
         signal: opts.signal,
         env: gitEnv(),
+        timeoutMs: opts.timeoutMs,
+        maxBytes: opts.maxBytes,
       });
     } catch (err) {
       // Rebuilt from scratch rather than wrapped: the original error (and its
       // `cmd`/`spawnargs`) embeds the full command line, extraHeader included.
-      const message = (err as { message?: unknown }).message ?? err;
-      throw new GitError(redact(String(message), secrets));
+      const message = redact(
+        String((err as { message?: unknown }).message ?? err),
+        secrets,
+      );
+      if (err instanceof GitOutputTooLargeError)
+        throw new GitOutputTooLargeError(message);
+      if (err instanceof GitError)
+        throw new GitError(message, {
+          exitCode: err.exitCode,
+          stderr: redact(err.stderr, secrets),
+        });
+      throw new GitError(message);
     }
   }
 }
@@ -237,10 +294,22 @@ export interface CacheLease {
   /** Runs `work` (e.g. extraction's blob hydration) under the per-PR size cap. */
   withSizeCap<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T>;
   /**
+   * Runs `work` under the directory's lock, the one checkouts take, so
+   * concurrent blob fetches into the same repository run one at a time.
+   */
+  withLock<T>(work: () => Promise<T>): Promise<T>;
+  /**
    * Unpins the directory and evicts down to the total cap; the last lease
    * out drops a directory left over the per-PR cap (e.g. by hydration).
    */
   release(): void;
+}
+
+export interface CheckoutOptions {
+  /** Deadline for each clone/fetch (default GIT_TIMEOUT_MS). */
+  timeoutMs?: number;
+  /** Aborts the checkout's network work (combined with the size cap's own). */
+  signal?: AbortSignal;
 }
 
 export interface GitCacheOptions {
@@ -292,7 +361,10 @@ export class GitCache {
    * Makes sure the PR's pinned head and merge base are in its cache directory
    * (cloning or fetching as needed) and pins the directory until released.
    */
-  async checkout(src: PrSource): Promise<CacheLease> {
+  async checkout(
+    src: PrSource,
+    opts: CheckoutOptions = {},
+  ): Promise<CacheLease> {
     if (
       !NAME.test(src.org) ||
       !NAME.test(src.repo) ||
@@ -316,13 +388,14 @@ export class GitCache {
     };
     this.pin(dir);
     try {
-      await this.withLock(dir, () => this.prepare(src, dir, refs));
+      await this.withLock(dir, () => this.prepare(src, dir, refs, opts));
       this.touch(dir);
       await this.evict();
       let released = false;
       return {
         dir,
         withSizeCap: (work) => this.withSizeCap(dir, work),
+        withLock: (work) => this.withLock(dir, work),
         release: () => {
           if (released) return;
           released = true;
@@ -368,7 +441,9 @@ export class GitCache {
     src: PrSource,
     dir: string,
     refs: { headRef: string; baseRef: string },
+    opts: CheckoutOptions,
   ): Promise<void> {
+    const net = { timeoutMs: opts.timeoutMs };
     if (existsSync(dir)) {
       const shallow = await this.git.run(
         ["rev-parse", "--is-shallow-repository"],
@@ -378,8 +453,10 @@ export class GitCache {
       const mode: CacheMode =
         shallow.trim() === "true" ? "pr-only" : "blobless";
       try {
-        await this.withSizeCap(dir, (signal) =>
-          this.pinCommits(src, dir, mode, refs, signal),
+        await this.withSizeCap(
+          dir,
+          (signal) => this.pinCommits(src, dir, mode, refs, signal, net),
+          opts.signal,
         );
         return;
       } catch (err) {
@@ -402,38 +479,42 @@ export class GitCache {
     try {
       const mode: CacheMode =
         (await src.repoSizeKb()) > PR_ONLY_ABOVE_KB ? "pr-only" : "blobless";
-      await this.withSizeCap(partial, async (signal) => {
-        if (mode === "blobless") {
-          await this.git.run(
-            [
-              "clone",
-              "--bare",
-              "--quiet",
-              "--no-tags",
-              "--filter=blob:none",
-              "--",
-              src.remoteUrl,
-              partial,
-            ],
-            { auth: src.token, signal },
-          );
-        } else {
-          await this.git.run(["init", "--bare", "--quiet", partial]);
-          for (const [key, value] of [
-            ["core.repositoryformatversion", "1"],
-            ["remote.origin.url", src.remoteUrl],
-            ["remote.origin.promisor", "true"],
-            ["remote.origin.partialclonefilter", "blob:none"],
-          ])
-            await this.git.run(["config", key, value], { cwd: partial });
-        }
-        // Auto-gc in a partial clone races concurrent fetches; the cache is evicted, not gc'd.
-        await this.git.run(["config", "gc.auto", "0"], { cwd: partial });
-        await this.git.run(["config", "maintenance.auto", "false"], {
-          cwd: partial,
-        });
-        await this.pinCommits(src, partial, mode, refs, signal);
-      });
+      await this.withSizeCap(
+        partial,
+        async (signal) => {
+          if (mode === "blobless") {
+            await this.git.run(
+              [
+                "clone",
+                "--bare",
+                "--quiet",
+                "--no-tags",
+                "--filter=blob:none",
+                "--",
+                src.remoteUrl,
+                partial,
+              ],
+              { auth: src.token, signal, ...net },
+            );
+          } else {
+            await this.git.run(["init", "--bare", "--quiet", partial]);
+            for (const [key, value] of [
+              ["core.repositoryformatversion", "1"],
+              ["remote.origin.url", src.remoteUrl],
+              ["remote.origin.promisor", "true"],
+              ["remote.origin.partialclonefilter", "blob:none"],
+            ])
+              await this.git.run(["config", key, value], { cwd: partial });
+          }
+          // Auto-gc in a partial clone races concurrent fetches; the cache is evicted, not gc'd.
+          await this.git.run(["config", "gc.auto", "0"], { cwd: partial });
+          await this.git.run(["config", "maintenance.auto", "false"], {
+            cwd: partial,
+          });
+          await this.pinCommits(src, partial, mode, refs, signal, net);
+        },
+        opts.signal,
+      );
       renameSync(partial, dir);
     } catch (err) {
       rmSync(partial, { recursive: true, force: true });
@@ -448,6 +529,7 @@ export class GitCache {
     mode: CacheMode,
     refs: { headRef: string; baseRef: string },
     signal: AbortSignal,
+    net: { timeoutMs?: number } = {},
   ): Promise<void> {
     const wanted: [string, string][] = [
       [src.baseSha, refs.baseRef],
@@ -470,6 +552,7 @@ export class GitCache {
           .filter(([sha]) => missing.has(sha))
           .map(([sha, ref]) => `+${sha}:${ref}`),
         signal,
+        net,
       );
     } else if (missing.size > 0) {
       // No deepening, ever: a PR whose history doesn't connect to the merge
@@ -483,6 +566,7 @@ export class GitCache {
           ["--filter=blob:none", "--depth=1"],
           [`+${src.baseSha}:${refs.baseRef}`],
           signal,
+          net,
         );
       // By SHA and with no depth: it stops at the merge base, so it brings
       // exactly the PR's commits.
@@ -493,6 +577,7 @@ export class GitCache {
           ["--filter=blob:none"],
           [`+${src.headSha}:${refs.headRef}`],
           signal,
+          net,
         );
     }
 
@@ -524,10 +609,11 @@ export class GitCache {
     flags: string[],
     refspecs: string[],
     signal: AbortSignal,
+    net: { timeoutMs?: number } = {},
   ): Promise<string> {
     return this.git.run(
       [...FETCH_FLAGS, ...flags, "--end-of-options", "origin", ...refspecs],
-      { cwd: dir, auth: src.token, signal },
+      { cwd: dir, auth: src.token, signal, ...net },
     );
   }
 
@@ -547,9 +633,13 @@ export class GitCache {
   private async withSizeCap<T>(
     dir: string,
     work: (signal: AbortSignal) => Promise<T>,
+    outer?: AbortSignal,
   ): Promise<T> {
     const cap = this.limits.perPrBytes;
     const controller = new AbortController();
+    const signal = outer
+      ? AbortSignal.any([controller.signal, outer])
+      : controller.signal;
     let over = false;
     const timer = setInterval(() => {
       if (GitCache.sizeOf(dir) > cap) {
@@ -563,7 +653,7 @@ export class GitCache {
       );
     let result: T;
     try {
-      result = await work(controller.signal);
+      result = await work(signal);
     } catch (err) {
       if (over) throw tooLarge();
       throw err;
