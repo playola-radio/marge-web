@@ -10,7 +10,7 @@ type LinesAnchor = Extract<ThreadAnchor, { kind: "lines" }>;
 export const basename = (path: string) => path.split("/").pop() || path;
 
 /** "index.ts:37–38" or "index.ts:28" (a single line written once). */
-export function linesRef(a: LinesAnchor): string {
+function linesRef(a: LinesAnchor): string {
   const range = a.start === a.end ? `${a.start}` : `${a.start}–${a.end}`;
   return `${basename(a.path)}:${range}`;
 }
@@ -24,8 +24,7 @@ export function linesLabel(a: LinesAnchor): string {
 export function anchorLabel(thread: Thread): string {
   const a = thread.anchor;
   if (a.kind === "lines") return linesLabel(a);
-  if (a.kind === "chapter") return `Chapter ${thread.chapterNumber ?? "?"}`;
-  return "The whole PR";
+  return `Chapter ${thread.chapterNumber ?? "?"}`;
 }
 
 /** The side panel's title. */

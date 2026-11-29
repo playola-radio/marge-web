@@ -1328,6 +1328,20 @@ describe("asking about lines", () => {
     });
   });
 
+  test("shift-clicking a lower line after typing keeps the draft in the composer", async () => {
+    await renderWithThreads();
+    fireEvent.click(lineButton("New line 2"));
+    type(
+      screen.getByRole("textbox", { name: "Ask about these lines…" }),
+      "Why thirty?",
+    );
+    fireEvent.click(lineButton("New line 3"), { shiftKey: true });
+    const composer = screen.getByRole("group", {
+      name: "Ask about setup.ts:2–3 · new",
+    });
+    expect(within(composer).getByRole("textbox")).toHaveValue("Why thirty?");
+  });
+
   test("a single old-side line is written once with its side", async () => {
     await renderWithThreads();
     fireEvent.click(lineButton("Old line 2"));
@@ -1425,8 +1439,6 @@ describe("asking about lines", () => {
     expect(
       screen.queryByRole("textbox", { name: "Ask about these lines…" }),
     ).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "File order" }));
-    fireEvent.click(screen.getByRole("button", { name: "Chapter order" }));
     fireEvent.click(
       screen.getAllByRole("button", { name: "Ask about this chapter" })[0],
     );

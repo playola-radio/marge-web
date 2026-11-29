@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AskResult } from "./useThreads";
 
-export const MAX_QUESTION = 4_000;
+const MAX_QUESTION = 4_000;
 
 const TOO_MANY =
   "You already have 3 questions being answered. Ask this once one of them finishes — your text stays here.";
@@ -22,6 +22,7 @@ export default function Composer({
   autoFocus = false,
   onSubmit,
   onCancel,
+  onChange,
   inputRef,
 }: {
   placeholder: string;
@@ -37,6 +38,7 @@ export default function Composer({
   onSubmit: (text: string) => Promise<AskResult>;
   /** New-question composers only: shows Cancel and makes Esc cancel. */
   onCancel?: () => void;
+  onChange?: (text: string) => void;
   inputRef?: React.Ref<HTMLTextAreaElement>;
 }) {
   const [text, setText] = useState(initial);
@@ -89,7 +91,10 @@ export default function Composer({
         disabled={disabled}
         autoFocus={autoFocus}
         rows={3}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          onChange?.(e.target.value);
+        }}
         onKeyDown={onKeyDown}
       />
       {over ? (

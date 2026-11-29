@@ -17,6 +17,11 @@ export type OpenComposer =
       end: number;
       /** The first-clicked line, which a shift-click extends from. */
       from: number;
+      /**
+       * The typed text, kept here because a shift-click below moves the
+       * composer to a new last row, which mounts a fresh box.
+       */
+      draft?: string;
     }
   | { kind: "chapter"; chapterKey: string };
 

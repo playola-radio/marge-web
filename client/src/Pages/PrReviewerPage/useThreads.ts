@@ -18,9 +18,9 @@ import {
   type Seen,
 } from "./unread";
 
-export const THREADS_POLL_MS = 1_500;
+const THREADS_POLL_MS = 1_500;
 
-export type ThreadsLoad = "loading" | "error" | "ready";
+type ThreadsLoad = "loading" | "error" | "ready";
 
 export type AskResult =
   | { kind: "ok"; thread: Thread }
@@ -145,7 +145,6 @@ export function useThreads(
         next = [...prev];
         next[at] = thread;
       } else next = [thread, ...prev];
-      storedRef.current = next;
       return next;
     });
   }, []);
@@ -206,13 +205,9 @@ export function useThreads(
       try {
         await save;
         if (!mounted.current) return;
-        setStored((prev) => {
-          const next = prev.map((t) =>
-            t.id === threadId ? { ...t, resolved } : t,
-          );
-          storedRef.current = next;
-          return next;
-        });
+        setStored((prev) =>
+          prev.map((t) => (t.id === threadId ? { ...t, resolved } : t)),
+        );
         if (latest()) dropOverride();
       } catch (error) {
         if (!mounted.current || signedOut(error)) return;

@@ -78,7 +78,11 @@ export function LineComposer({
       <Composer
         placeholder="Ask about these lines…"
         hint={askHint(chapterNumber)}
+        initial={composer.draft}
         autoFocus
+        onChange={(text) => {
+          composer.draft = text;
+        }}
         onCancel={() => ask.setComposer(null)}
         onSubmit={(text) => ask.askNew(anchor, text)}
       />

@@ -1232,12 +1232,6 @@
   animation: prr-spin 1s linear infinite;
 }
 
-@keyframes prr-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .spinner-ring {
     animation: none;
