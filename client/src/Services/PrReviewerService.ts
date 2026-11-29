@@ -226,3 +226,102 @@ export async function setChapterReviewed(
   if (reviewed) await axios.put(url, null, config());
   else await axios.delete(url, config());
 }
+
+/* ---- Questions (design 004) ---- */
+
+export type ThreadAnchor =
+  | { kind: "general" }
+  | { kind: "chapter"; chapterKey: string }
+  | {
+      kind: "lines";
+      chapterKey: string;
+      step: number;
+      path: string;
+      side: "old" | "new";
+      start: number;
+      end: number;
+    };
+
+export type Lookup =
+  | {
+      kind: "read";
+      path: string;
+      ref: "head" | "base";
+      start: number;
+      end: number;
+    }
+  | { kind: "search"; pattern: string; path?: string }
+  | { kind: "list"; path: string };
+
+export type ThreadMessage = {
+  id: string;
+  role: "user" | "assistant";
+  body: string;
+  lookups: Lookup[] | null;
+  model: string | null;
+  createdAt: string;
+};
+
+export type Thread = {
+  id: string;
+  runId: string;
+  headSha: string;
+  anchor: ThreadAnchor;
+  /** 1-based, in the thread's own run's document; null for `general`. */
+  chapterNumber: number | null;
+  status: "queued" | "asking" | "answered" | "failed";
+  activity: string | null;
+  failure: string | null;
+  resolved: boolean;
+  messages: ThreadMessage[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export async function listThreads(
+  org: string,
+  repo: string,
+  prNumber: string | number,
+): Promise<Thread[]> {
+  const { data } = await axios.get<{ threads: Thread[] }>(
+    `${prBase(org, repo, prNumber)}/threads`,
+    config(),
+  );
+  return data.threads;
+}
+
+export async function askThread(
+  runId: string,
+  anchor: ThreadAnchor,
+  question: string,
+): Promise<Thread> {
+  const { data } = await axios.post<{ thread: Thread }>(
+    `${runBase(runId)}/threads`,
+    { anchor, question },
+    config(),
+  );
+  return data.thread;
+}
+
+export async function sendMessage(
+  runId: string,
+  threadId: string,
+  question: string,
+): Promise<Thread> {
+  const { data } = await axios.post<{ thread: Thread }>(
+    `${runBase(runId)}/threads/${enc(threadId)}/messages`,
+    { question },
+    config(),
+  );
+  return data.thread;
+}
+
+export async function setResolved(
+  runId: string,
+  threadId: string,
+  resolved: boolean,
+): Promise<void> {
+  const url = `${runBase(runId)}/threads/${enc(threadId)}/resolved`;
+  if (resolved) await axios.put(url, null, config());
+  else await axios.delete(url, config());
+}

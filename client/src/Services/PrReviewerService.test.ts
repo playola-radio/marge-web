@@ -7,6 +7,10 @@ import {
   fetchRun,
   retryRun,
   setChapterReviewed,
+  listThreads,
+  askThread,
+  sendMessage,
+  setResolved,
 } from "./PrReviewerService";
 import { saveSession } from "../utils/session";
 import { makeToken } from "../test/tokens";
@@ -132,4 +136,56 @@ test("setChapterReviewed PUTs to mark and DELETEs to clear, with the key encoded
 test("errors propagate to the caller", async () => {
   get.mockRejectedValue(new Error("boom"));
   await expect(fetchRun("r1")).rejects.toThrow("boom");
+});
+
+test("listThreads reads the PR's threads", async () => {
+  get.mockResolvedValue({ data: { threads: [{ id: "t1" }] } });
+  await expect(listThreads("playola-radio", "playola", "123")).resolves.toEqual(
+    [{ id: "t1" }],
+  );
+  expect(get).toHaveBeenCalledWith(
+    expect.stringMatching(
+      /\/v1\/pr-reviewer\/playola-radio\/playola\/pulls\/123\/threads$/,
+    ),
+    auth(),
+  );
+});
+
+test("askThread posts the anchor and question to the run's threads", async () => {
+  post.mockResolvedValue({ data: { thread: { id: "t1" } } });
+  const anchor = { kind: "chapter", chapterKey: "retry-logic" } as const;
+  await expect(askThread("r1", anchor, "Why?")).resolves.toEqual({ id: "t1" });
+  expect(post).toHaveBeenCalledWith(
+    expect.stringMatching(/\/v1\/pr-reviewer\/runs\/r1\/threads$/),
+    { anchor, question: "Why?" },
+    auth(),
+  );
+});
+
+test("sendMessage posts the question to the thread's messages", async () => {
+  post.mockResolvedValue({ data: { thread: { id: "t1" } } });
+  await expect(sendMessage("r1", "t1", "And?")).resolves.toEqual({ id: "t1" });
+  expect(post).toHaveBeenCalledWith(
+    expect.stringMatching(
+      /\/v1\/pr-reviewer\/runs\/r1\/threads\/t1\/messages$/,
+    ),
+    { question: "And?" },
+    auth(),
+  );
+});
+
+test("setResolved PUTs to resolve and DELETEs to reopen", async () => {
+  put.mockResolvedValue({ status: 204 });
+  del.mockResolvedValue({ status: 204 });
+  await setResolved("r1", "t1", true);
+  expect(put).toHaveBeenCalledWith(
+    expect.stringMatching(/\/runs\/r1\/threads\/t1\/resolved$/),
+    null,
+    auth(),
+  );
+  await setResolved("r1", "t1", false);
+  expect(del).toHaveBeenCalledWith(
+    expect.stringMatching(/\/runs\/r1\/threads\/t1\/resolved$/),
+    auth(),
+  );
 });

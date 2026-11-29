@@ -199,6 +199,13 @@ function Body({
           </button>
         </div>
       ) : null}
+      {(latestRun || superseded) && run.status === "ready" && loaded ? (
+        <p className="prr-questions-note">
+          Your questions stay with the chapters they were asked about. Chapters
+          for the latest revision start with no questions; these stay readable
+          here.
+        </p>
+      ) : null}
       {note}
       {run.status === "failed" ? (
         <FailedCard run={run} busy={r.busy} onRetry={() => void r.retry()} />
@@ -209,6 +216,10 @@ function Body({
           runId={run.id}
           reviewed={loaded.shown}
           onToggleReviewed={(key, value) => void r.toggleReviewed(key, value)}
+          org={org}
+          repo={repo}
+          prNumber={prNumber}
+          showNote={r.showNote}
         />
       ) : run.status === "ready" ? (
         <p role="status" className="prr-status">

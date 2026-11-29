@@ -1,7 +1,9 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   Chapter,
   ChaptersDocument,
+  Thread,
+  ThreadAnchor,
 } from "../../Services/PrReviewerService";
 import {
   indexDocument,
@@ -14,6 +16,25 @@ import {
 } from "./diffModel";
 import SplitDiff from "./SplitDiff";
 import StepView from "./StepView";
+import { useThreads, type AskResult, type ThreadsApi } from "./useThreads";
+import {
+  AskContext,
+  useAsk,
+  type AskContextValue,
+  type JumpTarget,
+  type OpenComposer,
+} from "./askContext";
+import { ChapterComposer, InlineThread } from "./AskPieces";
+import Composer from "./Composer";
+import ThreadPanel from "./ThreadPanel";
+import { basename, firstQuestion } from "./threadLabels";
+
+const isField = (el: EventTarget | null) =>
+  el instanceof HTMLElement &&
+  (el.tagName === "INPUT" ||
+    el.tagName === "TEXTAREA" ||
+    el.tagName === "SELECT" ||
+    el.isContentEditable);
 
 /**
  * The ready page body (reference capture): the chapter rail with progress
@@ -25,12 +46,97 @@ export default function ChaptersView({
   runId,
   reviewed,
   onToggleReviewed,
+  org,
+  repo,
+  prNumber,
+  showNote,
 }: {
   document: ChaptersDocument;
   runId: string;
   reviewed: Set<string>;
   onToggleReviewed: (key: string, reviewed: boolean) => void;
+  org: string;
+  repo: string;
+  prNumber: string;
+  showNote: (message: string) => void;
 }) {
+  const api = useThreads(org, repo, prNumber, runId, showNote);
+  const [composer, setComposer] = useState<OpenComposer>(null);
+  /** Which threads are expanded; survives switching Chapter/File order. */
+  const [openThreads, setOpenThreads] = useState<Set<string>>(() => new Set());
+  const [jump, setJump] = useState<JumpTarget>(null);
+  const jumpSeq = useRef(0);
+  const [panelId, setPanelId] = useState<string | null>(null);
+  const railBox = useRef<HTMLTextAreaElement>(null);
+
+  const setThreadOpen = useCallback((threadId: string, open: boolean) => {
+    setOpenThreads((prev) => {
+      if (prev.has(threadId) === open) return prev;
+      const next = new Set(prev);
+      if (open) next.add(threadId);
+      else next.delete(threadId);
+      return next;
+    });
+  }, []);
+
+  const jumpDone = useCallback(
+    (nonce: number) => setJump((j) => (j && j.nonce === nonce ? null : j)),
+    [],
+  );
+
+  const { ask } = api;
+  const askNew = useCallback(
+    async (anchor: ThreadAnchor, text: string) => {
+      const asking = keyState.current.composer;
+      const result = await ask(anchor, text);
+      if (result.kind === "ok") {
+        // Leave alone a composer opened while this question was posting.
+        setComposer((c) => (c === asking ? null : c));
+        setThreadOpen(result.thread.id, true);
+      }
+      return result;
+    },
+    [ask, setThreadOpen],
+  );
+
+  const askContext: AskContextValue = {
+    api,
+    composer,
+    setComposer,
+    expanded: openThreads,
+    setThreadOpen,
+    jump,
+    jumpDone,
+    askNew,
+  };
+
+  // Esc closes the panel, else the open composer; / focuses the rail box.
+  const keyState = useRef({ panelId, composer, load: api.load });
+  keyState.current = { panelId, composer, load: api.load };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const k = keyState.current;
+      if (e.key === "Escape") {
+        if (k.panelId) setPanelId(null);
+        else if (k.composer) setComposer(null);
+        return;
+      }
+      if (
+        e.key === "/" &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !isField(e.target) &&
+        k.load === "ready"
+      ) {
+        e.preventDefault();
+        railBox.current?.focus();
+      }
+    };
+    window.document.addEventListener("keydown", onKey);
+    return () => window.document.removeEventListener("keydown", onKey);
+  }, []);
+
   const index = useMemo(() => indexDocument(doc), [doc]);
   const [order, setOrder] = useState<"chapter" | "file">("chapter");
   const firstUnreviewed = () =>
@@ -49,10 +155,11 @@ export default function ChaptersView({
       return next;
     });
 
-  const goTo = (key: string) => {
+  const goTo = (key: string, { scroll = true } = {}) => {
     setOrder("chapter");
     setCurrent(key);
     setOpen(key, true);
+    if (!scroll) return;
     requestAnimationFrame(() =>
       window.document
         .getElementById(`chapter-${key}`)
@@ -77,133 +184,442 @@ export default function ChaptersView({
     setCurrent(next?.key ?? null);
   };
 
+  // A composer whose chapter is folded away or out of view closes, so it
+  // doesn't come back (and take focus) when the chapter shows again.
+  useEffect(() => {
+    if (!composer) return;
+    if (order !== "chapter" || !expanded.has(composer.chapterKey))
+      setComposer(null);
+  }, [composer, expanded, order]);
+
   const reviewedCount = doc.chapters.filter((c) => reviewed.has(c.key)).length;
 
+  /** A rail row: jump to a line or chapter thread in place, or open the panel. */
+  const openThread = (thread: Thread) => {
+    const a = thread.anchor;
+    if (thread.runId !== runId || a.kind === "general") {
+      setPanelId(thread.id);
+      return;
+    }
+    goTo(a.chapterKey, { scroll: false });
+    setThreadOpen(thread.id, true);
+    jumpSeq.current += 1;
+    setJump({ threadId: thread.id, nonce: jumpSeq.current });
+  };
+
+  const panelThread = panelId
+    ? api.threads.find((t) => t.id === panelId)
+    : undefined;
+
   return (
-    <div className="prr-layout">
-      <aside className="rail" aria-label="Chapters">
-        <h2 className="rail__heading">Chapters</h2>
-        <p className="rail__progress-label">
-          {reviewedCount} of {doc.chapters.length} reviewed
-        </p>
-        <div
-          className="rail__progress"
-          role="progressbar"
-          aria-label="Chapters reviewed"
-          aria-valuemin={0}
-          aria-valuemax={doc.chapters.length}
-          aria-valuenow={reviewedCount}
-        >
+    <AskContext.Provider value={askContext}>
+      <div className="prr-layout">
+        <aside className="rail" aria-label="Chapters">
+          <h2 className="rail__heading">Chapters</h2>
+          <p className="rail__progress-label">
+            {reviewedCount} of {doc.chapters.length} reviewed
+          </p>
           <div
-            className="rail__progress-fill"
-            style={{
-              width: `${doc.chapters.length ? (100 * reviewedCount) / doc.chapters.length : 0}%`,
+            className="rail__progress"
+            role="progressbar"
+            aria-label="Chapters reviewed"
+            aria-valuemin={0}
+            aria-valuemax={doc.chapters.length}
+            aria-valuenow={reviewedCount}
+          >
+            <div
+              className="rail__progress-fill"
+              style={{
+                width: `${doc.chapters.length ? (100 * reviewedCount) / doc.chapters.length : 0}%`,
+              }}
+            />
+          </div>
+          <ol className="rail__list">
+            {doc.chapters.map((chapter) => {
+              const stats = runStats(index, chapter.runIds);
+              const done = reviewed.has(chapter.key);
+              return (
+                <li key={chapter.key}>
+                  <button
+                    type="button"
+                    className={`rail__item${current === chapter.key ? " rail__item--current" : ""}${done ? " rail__item--reviewed" : ""}`}
+                    aria-current={current === chapter.key ? "true" : undefined}
+                    onClick={() => goTo(chapter.key)}
+                  >
+                    <span className="num-badge" aria-hidden="true">
+                      {done ? "✓" : chapter.number}
+                    </span>
+                    <span className="rail__text">
+                      <span className="rail__headline">{chapter.headline}</span>
+                      <span className="rail__stats">
+                        {stats.files.length}{" "}
+                        {stats.files.length === 1 ? "file" : "files"} · +
+                        {stats.added} −{stats.removed}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <QuestionsSection
+            api={api}
+            panelId={panelThread ? panelId : null}
+            railBox={railBox}
+            onOpen={openThread}
+            onAskGeneral={async (text) => {
+              const result = await api.ask({ kind: "general" }, text);
+              if (result.kind === "ok") setPanelId(result.thread.id);
+              return result;
             }}
           />
-        </div>
-        <ol className="rail__list">
-          {doc.chapters.map((chapter) => {
-            const stats = runStats(index, chapter.runIds);
-            const done = reviewed.has(chapter.key);
-            return (
-              <li key={chapter.key}>
-                <button
-                  type="button"
-                  className={`rail__item${current === chapter.key ? " rail__item--current" : ""}${done ? " rail__item--reviewed" : ""}`}
-                  aria-current={current === chapter.key ? "true" : undefined}
-                  onClick={() => goTo(chapter.key)}
-                >
-                  <span className="num-badge" aria-hidden="true">
-                    {done ? "✓" : chapter.number}
-                  </span>
-                  <span className="rail__text">
-                    <span className="rail__headline">{chapter.headline}</span>
-                    <span className="rail__stats">
-                      {stats.files.length}{" "}
-                      {stats.files.length === 1 ? "file" : "files"} · +
-                      {stats.added} −{stats.removed}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-        <ExcludedList
-          doc={doc}
-          index={index}
-          open={openExcluded}
-          onOpen={setOpenExcluded}
-        />
-      </aside>
-
-      <div className="prr-main">
-        {openExcluded ? (
-          <ExcludedDiff
-            runId={openExcluded}
+          <ExcludedList
             doc={doc}
             index={index}
-            onClose={() => setOpenExcluded(null)}
+            open={openExcluded}
+            onOpen={setOpenExcluded}
+          />
+        </aside>
+
+        <div className="prr-main">
+          {openExcluded ? (
+            <ExcludedDiff
+              runId={openExcluded}
+              doc={doc}
+              index={index}
+              onClose={() => setOpenExcluded(null)}
+            />
+          ) : null}
+          <section className="summary" aria-labelledby="summary-heading">
+            <div className="summary__top">
+              <h2 id="summary-heading" className="summary__heading">
+                What this PR does
+              </h2>
+              <span className="order-toggle" role="group" aria-label="Order">
+                <button
+                  type="button"
+                  aria-pressed={order === "chapter"}
+                  onClick={() => setOrder("chapter")}
+                >
+                  Chapter order
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={order === "file"}
+                  onClick={() => setOrder("file")}
+                >
+                  File order
+                </button>
+              </span>
+            </div>
+            <p className="summary__text">{doc.summary}</p>
+            <p className="summary__provenance">
+              Written from {doc.commits.length}{" "}
+              {doc.commits.length === 1 ? "commit" : "commits"} and the diff
+            </p>
+            {doc.fallbacks.length ? (
+              <p className="summary__fallbacks">
+                Generated with fallback for: {doc.fallbacks.join(", ")}
+              </p>
+            ) : null}
+          </section>
+
+          {order === "chapter" ? (
+            <ol className="chapters">
+              {doc.chapters.map((chapter, chapterIdx) => (
+                <ChapterCard
+                  key={chapter.key}
+                  chapter={chapter}
+                  chapterIdx={chapterIdx}
+                  index={index}
+                  runId={runId}
+                  expanded={expanded.has(chapter.key)}
+                  current={current === chapter.key}
+                  reviewed={reviewed.has(chapter.key)}
+                  onExpand={(open) => {
+                    setOpen(chapter.key, open);
+                    if (open) setCurrent(chapter.key);
+                  }}
+                  onToggleReviewed={() => toggleReviewed(chapter)}
+                />
+              ))}
+            </ol>
+          ) : (
+            <FileOrderView doc={doc} index={index} />
+          )}
+        </div>
+        {panelThread ? (
+          <ThreadPanel
+            thread={panelThread}
+            readOnly={panelThread.runId !== runId}
+            unread={api.isUnread(panelThread)}
+            initial={api.initial}
+            onClose={() => setPanelId(null)}
+            onSend={(text) => api.sendMessage(panelThread.id, text)}
+            onResolve={(resolved) =>
+              void api.setResolved(panelThread.id, resolved)
+            }
+            onSeen={() => api.markSeen(panelThread)}
           />
         ) : null}
-        <section className="summary" aria-labelledby="summary-heading">
-          <div className="summary__top">
-            <h2 id="summary-heading" className="summary__heading">
-              What this PR does
-            </h2>
-            <span className="order-toggle" role="group" aria-label="Order">
-              <button
-                type="button"
-                aria-pressed={order === "chapter"}
-                onClick={() => setOrder("chapter")}
-              >
-                Chapter order
-              </button>
-              <button
-                type="button"
-                aria-pressed={order === "file"}
-                onClick={() => setOrder("file")}
-              >
-                File order
-              </button>
-            </span>
-          </div>
-          <p className="summary__text">{doc.summary}</p>
-          <p className="summary__provenance">
-            Written from {doc.commits.length}{" "}
-            {doc.commits.length === 1 ? "commit" : "commits"} and the diff
-          </p>
-          {doc.fallbacks.length ? (
-            <p className="summary__fallbacks">
-              Generated with fallback for: {doc.fallbacks.join(", ")}
-            </p>
-          ) : null}
-        </section>
-
-        {order === "chapter" ? (
-          <ol className="chapters">
-            {doc.chapters.map((chapter, chapterIdx) => (
-              <ChapterCard
-                key={chapter.key}
-                chapter={chapter}
-                chapterIdx={chapterIdx}
-                index={index}
-                runId={runId}
-                expanded={expanded.has(chapter.key)}
-                current={current === chapter.key}
-                reviewed={reviewed.has(chapter.key)}
-                onExpand={(open) => {
-                  setOpen(chapter.key, open);
-                  if (open) setCurrent(chapter.key);
-                }}
-                onToggleReviewed={() => toggleReviewed(chapter)}
-              />
-            ))}
-          </ol>
-        ) : (
-          <FileOrderView doc={doc} index={index} />
-        )}
       </div>
+    </AskContext.Provider>
+  );
+}
+
+const byOldest = (a: Thread, b: Thread) =>
+  Date.parse(a.createdAt) - Date.parse(b.createdAt);
+
+/** The rail's QUESTIONS section (design 004). */
+function QuestionsSection({
+  api,
+  panelId,
+  railBox,
+  onOpen,
+  onAskGeneral,
+}: {
+  api: ThreadsApi;
+  panelId: string | null;
+  railBox: React.Ref<HTMLTextAreaElement>;
+  onOpen: (thread: Thread) => void;
+  onAskGeneral: (text: string) => Promise<AskResult>;
+}) {
+  const [showResolved, setShowResolved] = useState(false);
+  const [showEarlier, setShowEarlier] = useState(false);
+  const open = api.current.filter((t) => !t.resolved);
+  const resolved = api.current.filter((t) => t.resolved);
+  const unread = api.current.filter((t) => api.isUnread(t)).length;
+  const ready = api.load === "ready";
+
+  const row = (thread: Thread, earlier = false) => (
+    <li key={thread.id}>
+      <QuestionRow
+        thread={thread}
+        unread={api.isUnread(thread)}
+        earlier={earlier}
+        selected={panelId === thread.id}
+        onClick={() => onOpen(thread)}
+      />
+    </li>
+  );
+
+  return (
+    <section className="questions" aria-labelledby="questions-heading">
+      <h2 id="questions-heading" className="questions__heading">
+        Questions
+        {ready && api.current.length > 0 ? (
+          <span className="questions__count">
+            {" "}
+            {api.current.length}
+            {unread > 0 ? ` · ${unread} unread` : ""}
+          </span>
+        ) : null}
+      </h2>
+      <Composer
+        compact
+        placeholder="Ask anything about this PR…"
+        disabled={!ready}
+        inputRef={railBox}
+        onSubmit={onAskGeneral}
+      />
+      {api.load === "loading" ? (
+        <p className="questions__status" role="status">
+          Loading your questions…
+        </p>
+      ) : api.load === "error" ? (
+        <div className="questions__status" role="alert">
+          <p>Couldn't load your questions.</p>
+          <button type="button" className="prr-button" onClick={api.retry}>
+            Try again
+          </button>
+        </div>
+      ) : (
+        <>
+          {api.current.length === 0 ? (
+            <p className="questions__empty">
+              Questions you ask here, about a chapter, or about selected lines
+              are listed here. Only you can see them.
+            </p>
+          ) : open.length === 0 ? null : (
+            <ul className="questions__list" aria-label="Your questions">
+              {open.map((t) => row(t))}
+            </ul>
+          )}
+          {resolved.length > 0 ? (
+            <div className="questions__fold">
+              <button
+                type="button"
+                className="questions__fold-toggle"
+                aria-expanded={showResolved}
+                onClick={() => setShowResolved((v) => !v)}
+              >
+                {showResolved ? "▾" : "▸"} {resolved.length} resolved
+              </button>
+              {showResolved ? (
+                <ul className="questions__list" aria-label="Resolved questions">
+                  {resolved.map((t) => row(t))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+          {api.earlier.length > 0 ? (
+            <div className="questions__fold">
+              <button
+                type="button"
+                className="questions__fold-toggle"
+                aria-expanded={showEarlier}
+                onClick={() => setShowEarlier((v) => !v)}
+              >
+                {showEarlier ? "▾" : "▸"} {api.earlier.length} on earlier
+                revisions
+              </button>
+              {showEarlier ? (
+                <ul
+                  className="questions__list"
+                  aria-label="Questions on earlier revisions"
+                >
+                  {api.earlier.map((t) => row(t, true))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
+}
+
+function QuestionRow({
+  thread,
+  unread,
+  earlier,
+  selected,
+  onClick,
+}: {
+  thread: Thread;
+  unread: boolean;
+  earlier: boolean;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  const a = thread.anchor;
+  const waiting = thread.status === "queued" || thread.status === "asking";
+  let status: React.ReactNode = null;
+  if (!earlier) {
+    if (unread) {
+      status = (
+        <span className="qrow__status qrow__status--ready">
+          <span className="unread-dot" aria-hidden="true" /> Answer ready
+        </span>
+      );
+    } else if (thread.resolved) {
+      status = <span className="qrow__status">Resolved</span>;
+    } else if (waiting) {
+      status = (
+        <span className="qrow__status">
+          Asking…{thread.activity ? ` ${thread.activity}` : ""}
+        </span>
+      );
+    } else if (thread.status === "failed") {
+      status = (
+        <span className="qrow__status qrow__status--failed">
+          Couldn't answer
+        </span>
+      );
+    } else {
+      status = <span className="qrow__status">Answered</span>;
+    }
+  }
+  return (
+    <button
+      type="button"
+      className={`qrow${unread ? " qrow--unread" : ""}${selected ? " qrow--open" : ""}${thread.resolved || earlier ? " qrow--muted" : ""}`}
+      aria-current={selected ? "true" : undefined}
+      onClick={onClick}
+    >
+      <span className="qrow__tag">
+        {a.kind === "lines" ? (
+          <>
+            <code className="qrow__file">
+              {basename(a.path)}:{a.end}
+            </code>
+            {thread.chapterNumber !== null ? (
+              <span className="qrow__ch"> ch {thread.chapterNumber}</span>
+            ) : null}
+          </>
+        ) : a.kind === "chapter" ? (
+          <span className="pill">Chapter {thread.chapterNumber ?? "?"}</span>
+        ) : (
+          <span className="pill">General</span>
+        )}
+        {earlier ? (
+          <code className="qrow__sha"> at {shortSha(thread.headSha)}</code>
+        ) : null}
+      </span>
+      <span className="qrow__question">{firstQuestion(thread)}</span>
+      {status}
+    </button>
+  );
+}
+
+/** A chapter card's foot: its chapter threads and Ask about this chapter. */
+function ChapterFoot({
+  chapter,
+  expanded,
+  onExpand,
+}: {
+  chapter: Chapter;
+  expanded: boolean;
+  onExpand: () => void;
+}) {
+  const ask = useAsk()!;
+  const threads = ask.api.current
+    .filter(
+      (t) => t.anchor.kind === "chapter" && t.anchor.chapterKey === chapter.key,
+    )
+    .sort(byOldest);
+  const composing =
+    ask.composer?.kind === "chapter" && ask.composer.chapterKey === chapter.key;
+  if (!expanded && threads.length === 0) return null;
+  return (
+    <div className="chapter-foot">
+      {threads.map((t) => (
+        <InlineThread
+          key={t.id}
+          thread={t}
+          forceCollapsed={!expanded}
+          onMarkerClick={
+            expanded
+              ? undefined
+              : () => {
+                  onExpand();
+                  ask.setThreadOpen(t.id, true);
+                }
+          }
+        />
+      ))}
+      {!expanded ? null : composing ? (
+        <ChapterComposer
+          chapterKey={chapter.key}
+          chapterNumber={chapter.number}
+        />
+      ) : (
+        <div className="chapter-foot__ask">
+          <button
+            type="button"
+            className="prr-button"
+            disabled={ask.api.load !== "ready"}
+            onClick={() =>
+              ask.setComposer({ kind: "chapter", chapterKey: chapter.key })
+            }
+          >
+            Ask about this chapter
+          </button>
+          <span className="chapter-foot__hint">
+            Select line numbers in a diff to ask about specific lines.
+          </span>
+        </div>
+      )}
     </div>
   );
 }
@@ -288,10 +704,18 @@ function ChapterCard({
               index={index}
               roleOf={roleOfs[stepIdx]}
               runId={runId}
+              chapterKey={chapter.key}
+              stepIdx={stepIdx}
+              chapterNumber={chapter.number}
             />
           ))}
         </ol>
       ) : null}
+      <ChapterFoot
+        chapter={chapter}
+        expanded={expanded}
+        onExpand={() => onExpand(true)}
+      />
     </li>
   );
 }

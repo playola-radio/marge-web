@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { DiffHunk, DiffLine } from "../../Services/PrReviewerService";
 import {
   barLabel,
@@ -7,6 +7,26 @@ import {
   type RoleOf,
   type Segment,
 } from "./diffModel";
+
+export type Side = "old" | "new";
+
+/** Line-number buttons for asking about lines (chapter order only). */
+export type LineSelection = {
+  disabled: boolean;
+  /** Tinted: the selection, and the lines of an expanded line thread. */
+  isMarked: (side: Side, lineNo: number) => boolean;
+  onLineClick: (side: Side, lineNo: number, extend: boolean) => void;
+};
+
+/** Open the folded region holding this line; the nonce re-runs it. */
+export type OpenLine = { side: Side; lineNo: number; nonce: number };
+
+export type RenderAfterRow = (side: Side, lineNo: number) => React.ReactNode;
+
+type Extras = {
+  selection?: LineSelection;
+  renderAfterRow?: RenderAfterRow;
+};
 
 /**
  * One hunk as a side-by-side diff: base on the left, head on the right.
@@ -19,11 +39,17 @@ export default function SplitDiff({
   roleOf,
   focus,
   badgeOf,
+  selection,
+  renderAfterRow,
+  openLine,
 }: {
   hunk: DiffHunk;
   roleOf: RoleOf;
   focus?: Set<string>;
   badgeOf?: (runId: string | undefined) => string;
+  selection?: LineSelection;
+  renderAfterRow?: RenderAfterRow;
+  openLine?: OpenLine;
 }) {
   const segments: Segment[] = focus
     ? segmentHunk(hunk, focus)
@@ -40,12 +66,17 @@ export default function SplitDiff({
             lines={hunk.lines.slice(seg.start, seg.end)}
             roleOf={roleOf}
             badgeOf={badgeOf}
+            selection={selection}
+            renderAfterRow={renderAfterRow}
           />
         ) : (
           <Bar
             key={seg.start}
             lines={hunk.lines.slice(seg.start, seg.end)}
             roleOf={roleOf}
+            selection={selection}
+            renderAfterRow={renderAfterRow}
+            openLine={openLine}
           />
         ),
       )}
@@ -53,14 +84,46 @@ export default function SplitDiff({
   );
 }
 
-function Bar({ lines, roleOf }: { lines: DiffLine[]; roleOf: RoleOf }) {
+function Bar({
+  lines,
+  roleOf,
+  selection,
+  renderAfterRow,
+  openLine,
+}: {
+  lines: DiffLine[];
+  roleOf: RoleOf;
+  openLine?: OpenLine;
+} & Extras) {
   const [open, setOpen] = useState(false);
   const firstRow = useRef<HTMLDivElement>(null);
+  /** Opened by a jump, not a click: leave focus where it is. */
+  const quiet = useRef(false);
   useEffect(() => {
-    if (open) firstRow.current?.focus();
+    if (open && !quiet.current) firstRow.current?.focus();
   }, [open]);
+  useEffect(() => {
+    if (!openLine) return;
+    const holds = lines.some(
+      (l) => (openLine.side === "old" ? l.oldNo : l.newNo) === openLine.lineNo,
+    );
+    if (holds) {
+      quiet.current = true;
+      setOpen(true);
+    }
+    // Runs for each new jump (its nonce), even when already mounted.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openLine]);
   if (open) {
-    return <Rows lines={lines} roleOf={roleOf} firstRef={firstRow} />;
+    return (
+      <Rows
+        lines={lines}
+        roleOf={roleOf}
+        firstRef={firstRow}
+        selection={selection}
+        renderAfterRow={renderAfterRow}
+      />
+    );
   }
   return (
     <div className="diff__bar-row">
@@ -81,25 +144,66 @@ function Rows({
   roleOf,
   badgeOf,
   firstRef,
+  selection,
+  renderAfterRow,
 }: {
   lines: DiffLine[];
   roleOf: RoleOf;
   badgeOf?: (runId: string | undefined) => string;
   firstRef?: React.Ref<HTMLDivElement>;
-}) {
+} & Extras) {
   return (
     <>
-      {splitRows(lines).map((row, i) => (
-        <div
-          key={i}
-          className="diff__row"
-          ref={i === 0 ? firstRef : undefined}
-          tabIndex={i === 0 && firstRef ? -1 : undefined}
-        >
-          <Cell line={row.left} side="old" roleOf={roleOf} badgeOf={badgeOf} />
-          <Cell line={row.right} side="new" roleOf={roleOf} badgeOf={badgeOf} />
-        </div>
-      ))}
+      {splitRows(lines).map((row, i) => {
+        const oldNo = row.left?.oldNo;
+        const newNo = row.right?.newNo;
+        // Keyed by side, so one side's slot opening doesn't remount the other.
+        const after = renderAfterRow
+          ? (
+              [
+                ["old", oldNo],
+                ["new", newNo],
+              ] as const
+            )
+              .map(([side, no]) => ({
+                side,
+                node: no !== undefined ? renderAfterRow(side, no) : null,
+              }))
+              .filter(
+                ({ node }) =>
+                  node !== null && node !== undefined && node !== false,
+              )
+          : [];
+        return (
+          <Fragment key={i}>
+            <div
+              className="diff__row"
+              ref={i === 0 ? firstRef : undefined}
+              tabIndex={i === 0 && firstRef ? -1 : undefined}
+            >
+              <Cell
+                line={row.left}
+                side="old"
+                roleOf={roleOf}
+                badgeOf={badgeOf}
+                selection={selection}
+              />
+              <Cell
+                line={row.right}
+                side="new"
+                roleOf={roleOf}
+                badgeOf={badgeOf}
+                selection={selection}
+              />
+            </div>
+            {after.map(({ side, node }) => (
+              <div key={side} className="diff__slot">
+                {node}
+              </div>
+            ))}
+          </Fragment>
+        );
+      })}
     </>
   );
 }
@@ -109,11 +213,13 @@ function Cell({
   side,
   roleOf,
   badgeOf,
+  selection,
 }: {
   line: DiffLine | null;
-  side: "old" | "new";
+  side: Side;
   roleOf: RoleOf;
   badgeOf?: (runId: string | undefined) => string;
+  selection?: LineSelection;
 }) {
   if (!line) {
     return <div className="diff__cell diff__cell--empty" />;
@@ -123,12 +229,31 @@ function Cell({
   const role = changed ? (r?.role ?? "earlier") : null;
   const kind = line.kind === "+" ? "add" : line.kind === "-" ? "del" : "ctx";
   const no = side === "old" ? line.oldNo : line.newNo;
+  const marked =
+    !!selection && no !== undefined && selection.isMarked(side, no);
   return (
     <div
-      className={`diff__cell diff__cell--${kind}${role ? ` diff__cell--${role}` : ""}`}
+      className={`diff__cell diff__cell--${kind}${role ? ` diff__cell--${role}` : ""}${marked ? " diff__cell--marked" : ""}`}
       data-role={role ?? undefined}
     >
-      <span className="diff__no">{no}</span>
+      {selection && no !== undefined ? (
+        <button
+          type="button"
+          className="diff__no diff__no--button"
+          aria-label={`${side === "old" ? "Old" : "New"} line ${no}`}
+          aria-pressed={marked}
+          disabled={selection.disabled}
+          onMouseDown={(e) => {
+            // Keep shift-click from selecting the page's text.
+            if (e.shiftKey) e.preventDefault();
+          }}
+          onClick={(e) => selection.onLineClick(side, no, e.shiftKey)}
+        >
+          {no}
+        </button>
+      ) : (
+        <span className="diff__no">{no}</span>
+      )}
       <span className="diff__marker" aria-hidden={!changed}>
         {line.kind === "+" ? "+" : line.kind === "-" ? "−" : " "}
       </span>
