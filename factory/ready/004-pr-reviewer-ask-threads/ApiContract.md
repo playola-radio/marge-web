@@ -127,16 +127,192 @@ Idempotently reopen it. Response `204` (also when it wasn't resolved). Errors: `
 
 ## Existing endpoints the page uses — unchanged
 
-All from `factory/done/003-pr-reviewer-read/ApiContract.md`, same request and response JSON:
+All endpoints below are owned by `marge-web` (`server/`) and are **unchanged** from `factory/done/003-pr-reviewer-read/ApiContract.md` (and `server/src/api/auth/auth.api.ts`, `server/src/api/user/user.api.ts`).
 
-- `GET /v1/pr-reviewer/:org/:repo/pulls/:prNumber/runs/latest` — picks the run the page shows (`run`, `newerRun`, `pr.currentHeadSha`/`currentBaseSha`). The thread list is split by comparing each thread's `runId` with the displayed `run.id`.
-- `POST /v1/pr-reviewer/:org/:repo/pulls/:prNumber/runs` — Generate chapters / Generate for latest.
-- `GET /v1/pr-reviewer/runs/:runId` — run polling while generating.
-- `POST /v1/pr-reviewer/runs/:runId/retry` — retrying a failed **generation** (unrelated to threads).
-- `GET /v1/pr-reviewer/runs/:runId/chapters` — `{ run, document, reviewed }`; `document.chapters[].key`, `steps[]` and their files are what anchors point at.
-- `GET /v1/pr-reviewer/runs/:runId/files?path=` — markdown file text.
-- `PUT` / `DELETE /v1/pr-reviewer/runs/:runId/chapters/:chapterKey/reviewed` — reviewed marks.
-- `GET /v1/me`, `POST /v1/auth/google/signin` — sign-in, unchanged.
+Shared `run` JSON (returned by the run endpoints below):
+
+```json
+{
+  "id": "0d4f8a1e-6c2b-4b4e-9a1a-2f6f1f1f9b3c",
+  "org": "playola-radio",
+  "repo": "playola",
+  "prNumber": 123,
+  "headSha": "ef9d1d7a8c0b4a5d9e2f3a4b5c6d7e8f9a0b1c2d",
+  "baseSha": "2f26b5d1c3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8",
+  "pipelineVersion": "1",
+  "status": "generating",
+  "progress": { "stage": "write", "completedChapters": 3, "totalChapters": 7 },
+  "failure": null,
+  "failureDetail": null,
+  "pr": {
+    "title": "Fix flaky tests by cutting slow git setup work",
+    "url": "https://github.com/playola-radio/playola/pull/123",
+    "baseRef": "main",
+    "headRef": "brian-keane/chapters-flaky-test-fix",
+    "commits": 3
+  },
+  "createdAt": "2026-11-22T17:30:00.000Z",
+  "updatedAt": "2026-11-22T17:31:12.000Z"
+}
+```
+
+### GET `/v1/pr-reviewer/:org/:repo/pulls/:prNumber/runs/latest` — `marge-web`, unchanged
+
+Picks the run the page shows (`run`, `newerRun`, `pr.currentHeadSha`/`currentBaseSha`). The thread list is split by comparing each thread's `runId` with the displayed `run.id`.
+
+Request body: none.
+
+Response `200`:
+
+```json
+{
+  "pr": {
+    "title": "Fix flaky tests by cutting slow git setup work",
+    "url": "https://github.com/playola-radio/playola/pull/123",
+    "baseRef": "main",
+    "headRef": "brian-keane/chapters-flaky-test-fix",
+    "commits": 3,
+    "currentHeadSha": "aa11bb22…",
+    "currentBaseSha": "2f26b5d1…",
+    "author": "brian-keane",
+    "body": "The PR description, as written on GitHub",
+    "additions": 120,
+    "deletions": 30,
+    "changedFiles": 4,
+    "files": [{ "path": "test/setup.ts", "additions": 40, "deletions": 9 }]
+  },
+  "run": { "…": "run JSON above, or null when the PR has no runs yet" },
+  "newerRun": { "…": "run JSON of the most recently created run — only present when it differs from run" }
+}
+```
+
+Errors: `404 { "error": "pr_not_found" }`, `401`, `503 { "error": "pr_reviewer_unavailable" }`.
+
+### POST `/v1/pr-reviewer/:org/:repo/pulls/:prNumber/runs` — `marge-web`, unchanged
+
+Generate chapters / Generate for latest.
+
+Request body: none.
+
+Response `200`/`201`:
+
+```json
+{ "run": { "…": "run JSON above" } }
+```
+
+Errors: `404 { "error": "pr_not_found" }`, `422 { "error": "empty_diff" }`, `401`, `503 { "error": "pr_reviewer_unavailable" }`.
+
+### GET `/v1/pr-reviewer/runs/:runId` — `marge-web`, unchanged
+
+Run polling while `queued` or `generating`.
+
+Request body: none.
+
+Response `200`:
+
+```json
+{ "run": { "…": "run JSON above" } }
+```
+
+Errors: `404 { "error": "run_not_found" }`, `401`, `503 { "error": "pr_reviewer_unavailable" }`.
+
+### POST `/v1/pr-reviewer/runs/:runId/retry` — `marge-web`, unchanged
+
+Retrying a failed **generation** (unrelated to threads).
+
+Request body: none.
+
+Response `200`:
+
+```json
+{ "run": { "…": "run JSON above" } }
+```
+
+Errors: `404 { "error": "run_not_found" }`, `409 { "error": "run_not_failed" }`, `401`, `503 { "error": "pr_reviewer_unavailable" }`.
+
+### GET `/v1/pr-reviewer/runs/:runId/chapters` — `marge-web`, unchanged
+
+The full reading document for a `ready` run, plus the caller's reviewed marks; `document.chapters[].key`, `steps[]` and their files are what anchors point at.
+
+Request body: none.
+
+Response `200`:
+
+```json
+{
+  "run": { "…": "run JSON above" },
+  "document": { "…": "the stored chapters document, verbatim" },
+  "reviewed": ["setup-timeouts", "retry-logic"]
+}
+```
+
+Errors: `404 { "error": "run_not_found" }`, `409 { "error": "run_not_ready", "run": { "…": "run JSON above" } }`, `401`, `503 { "error": "pr_reviewer_unavailable" }`.
+
+### GET `/v1/pr-reviewer/runs/:runId/files?path=<path>` — `marge-web`, unchanged
+
+Full markdown file text at the run's pinned `headSha`.
+
+Request body: none.
+
+Response `200`:
+
+```json
+{ "path": "README.md", "text": "…whole file…" }
+```
+
+Errors: `404 { "error": "file_not_available" }`, `404 { "error": "run_not_found" }`, `401`, `503 { "error": "pr_reviewer_unavailable" }`.
+
+### PUT `/v1/pr-reviewer/runs/:runId/chapters/:chapterKey/reviewed` — `marge-web`, unchanged
+
+Idempotently mark a chapter reviewed for the calling user.
+
+Request body: none.
+
+Response `204`: empty body.
+
+Errors: `404`, `401`, `503 { "error": "pr_reviewer_unavailable" }`.
+
+### DELETE `/v1/pr-reviewer/runs/:runId/chapters/:chapterKey/reviewed` — `marge-web`, unchanged
+
+Idempotently clear a chapter's reviewed mark.
+
+Request body: none.
+
+Response `204`: empty body.
+
+Errors: `404`, `401`, `503 { "error": "pr_reviewer_unavailable" }`.
+
+### POST `/v1/auth/google/signin` — `marge-web`, unchanged
+
+Existing Google sign-in; exchanges a Google authorization code for a marge JWT (`server/src/api/auth/auth.api.ts`).
+
+Request:
+
+```json
+{ "code": "google-authorization-code" }
+```
+
+Response `200`:
+
+```json
+{ "margeToken": "<JWT>" }
+```
+
+Errors: `400 { "error": "invalid_request" }`, `401 { "error": "sign_in_failed" }`, `403 { "error": "not_approved" }`.
+
+### GET `/v1/me` — `marge-web`, unchanged
+
+Existing identity check used by `ProtectedRoute` (`server/src/api/user/user.api.ts`).
+
+Request body: none.
+
+Response `200`:
+
+```json
+{ "user": { "email": "user@playola.fm", "name": "User Name", "iat": 1795380000, "exp": 1795989600 } }
+```
+
+Errors: `401 { "error": "unauthorized" }`.
 
 ## Client-side model changes
 

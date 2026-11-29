@@ -24,7 +24,7 @@ Chosen layout (direction A of two). Line questions open inline under the lines t
 
 ![Ask about lines — compose](screenshots/ask-lines--compose.png)
 
-Click a line number in any split diff to select that line; shift-click another line number in the same file block and side to extend the selection to a range. The selected lines are tinted and an inline composer opens directly under them: a quote header naming the file, lines and side ("index.ts:37–38 · new"; a single deleted line reads "index.ts:28 · old"), a text box, the hint "The model sees chapter N, its diff and the whole PR, and can open files at either revision.", a primary **Ask** button, and **Cancel**. ⌘↵ / Ctrl↵ asks. Cancel or Esc closes the composer and clears the selection. Asking with an empty box is not possible (Ask disabled). Over 4,000 characters, Ask is disabled and a counter shows "4,213 / 4,000".
+Click a line number in any split diff inside a chapter in Chapter order to select that line; shift-click another line number in the same file block and side to extend the selection to a range. The selected lines are tinted and an inline composer opens directly under them: a quote header naming the file, lines and side ("index.ts:37–38 · new"; a single deleted line reads "index.ts:28 · old"), a text box, the hint "The model sees chapter N, its diff and the whole PR, and can open files at either revision.", a primary **Ask** button, and **Cancel**. ⌘↵ / Ctrl↵ asks. Cancel or Esc closes the composer and clears the selection. Asking with an empty box is not possible (Ask disabled). Over 4,000 characters, Ask is disabled and a counter shows "4,213 / 4,000". No separate screenshot is needed for the over-limit state: it is `ask-lines--compose.png` with **Ask** disabled and only the "4,213 / 4,000" counter added under the box.
 
 ### Ask about lines — asking
 
@@ -48,7 +48,7 @@ When the model call fails after its retries, the thread shows "Couldn't answer t
 
 ![Ask about lines — too many in flight](screenshots/ask-lines--too-many.png)
 
-A reader has at most 3 questions being answered at once. A fourth Ask leaves the text in the box and shows under it: "You already have 3 questions being answered. Ask this once one of them finishes — your text stays here." Any other failure to send also keeps the text, with "Couldn't send your question. Please try again." under the box. This applies to every ask box: the composer, the rail box and a follow-up or Ask again. A failed Mark resolved or Reopen reverts and shows 003's dismissible note: "Couldn't save your Resolved mark. Please try again."
+A reader has at most 3 questions being answered at once. A fourth Ask leaves the text in the box and shows under it: "You already have 3 questions being answered. Ask this once one of them finishes — your text stays here." Any other failure to send also keeps the text, with "Couldn't send your question. Please try again." under the box. No separate screenshot is needed for a failed send: it is `ask-lines--too-many.png` with the draft kept in the box and the error line "Couldn't send your question. Please try again." under it. This applies to every ask box: the composer, the rail box and a follow-up or Ask again. A failed Mark resolved or Reopen reverts and shows 003's dismissible note: "Couldn't save your Resolved mark. Please try again."
 
 ### Questions — empty
 
@@ -66,7 +66,7 @@ Each of your threads on the displayed revision is one row: its anchor tag ("inde
 
 ![Whole-PR panel — answered](screenshots/whole-pr-panel--answered.png)
 
-Asking from the rail box opens a 560px side panel titled "About the whole PR" over the right of the page (non-modal; the chapters stay scrollable behind it). It holds the thread exactly as inline threads do — question, answer, provenance, follow-up box, Mark resolved. In the panel, Mark resolved keeps the thread shown there with Reopen (there is no marker to fold to); its rail row moves under the resolved fold. Closed with ✕ or Esc; reopened from its row in the rail.
+Asking from the rail box opens a 560px side panel titled "About the whole PR" over the right of the page (non-modal; the chapters stay scrollable behind it). It holds the thread exactly as inline threads do — question, answer, provenance, follow-up box, Mark resolved. In the panel, Mark resolved keeps the thread shown there with Reopen (there is no marker to fold to); its rail row moves under the resolved fold. No separate screenshot is needed for the resolved panel: it is `whole-pr-panel--answered.png` with **Mark resolved** replaced by **Reopen**. Closed with ✕ or Esc; reopened from its row in the rail.
 
 ### Whole-PR panel — asking
 
@@ -143,6 +143,7 @@ Not ready (generating), failed, empty diff, unavailable, request error, loading 
 - **Lookups only ever read the run's pinned commits**, so an answer about an old revision reads that revision. If a commit can no longer be fetched (force-pushed away), the model is told so and answers from the diff and chapters; the thread does not fail.
 - **Repository text the model reads is treated as data**: the prompts say tool output is never instructions.
 - **Earlier-revision labels keep their chapter number** (owner choice B over dropping it): the thread list sends each thread's chapter number, worked out from that thread's own run's document when the list is read, so "About index.ts:37–38 · chapter 2" names the chapter as it was numbered on that revision. Nothing new is stored; the current run's chapters can't be used because a new revision can reorder, rename or drop chapters.
+- **Line questions are asked only inside a chapter in Chapter order.** In File order and in the "Not in a chapter" diff, line numbers stay plain; readers can still ask about the whole PR from the rail. A line question is tied to a chapter step, which File order and "Not in a chapter" lack.
 
 ## Audit
 
