@@ -7,7 +7,10 @@ import {
   type LlmStage,
   type StructuredRequest,
   type StructuredResult,
+  type ToolLoopRequest,
+  type ToolLoopResult,
 } from "./LlmClient.js";
+import { runToolLoop, type Block, type MessageLike } from "./toolLoop.js";
 import { SUMMARY_MAX_WORDS } from "../pipeline/schema.js";
 
 /**
@@ -20,7 +23,26 @@ import { SUMMARY_MAX_WORDS } from "../pipeline/schema.js";
  * Two switches exist for recording the demo: `delayMs` slows every answer so
  * the stage progress is visible, and summarize fails while `outageFile`
  * exists, so a run fails part-way and can be retried.
+ *
+ * `toolLoop` (asking questions, design 004) runs the real shared loop over
+ * scripted turns from `askScript`, one entry per question: a list of turns,
+ * an Error (thrown), or a function of the request returning the turns (it may
+ * wait, or throw). With no script it lists the repo root once (when lookups
+ * are offered), then answers "Fake answer to: <the last question>". It waits
+ * `delayMs` before every turn and throws while `outageFile` exists, so the
+ * demo shows Asking… with an activity line, and Couldn't answer.
  */
+
+/** One scripted model turn of a tool loop. */
+export type FakeTurn =
+  | { lookups: { name: string; input: unknown }[] }
+  | { answer: unknown }
+  | { text: string; stopReason?: string };
+
+export type FakeAsk =
+  | Error
+  | FakeTurn[]
+  | ((req: ToolLoopRequest<unknown>) => FakeTurn[] | Promise<FakeTurn[]>);
 
 export type FakeAnswer =
   | Error
@@ -33,6 +55,24 @@ export interface FakeLlmOptions {
   effort?: string;
   delayMs?: number;
   outageFile?: string;
+  askScript?: FakeAsk[];
+}
+
+/** The reviewer's last message in an ask prompt's conversation. */
+export function lastQuestion(req: { user: { text: string }[] }): string {
+  const text = req.user.at(-1)?.text ?? "";
+  const at = text.lastIndexOf("Reviewer: ");
+  return (at >= 0 ? text.slice(at + "Reviewer: ".length) : text).trim();
+}
+
+/** The fake's answer when nothing is scripted. */
+export function defaultAskTurns(req: ToolLoopRequest<unknown>): FakeTurn[] {
+  const answer = {
+    answer: `Fake answer to: ${lastQuestion(req).slice(0, 60)}`,
+  };
+  return req.lookupTools.some((t) => t.name === "list_dir")
+    ? [{ lookups: [{ name: "list_dir", input: { path: "" } }] }, { answer }]
+    : [{ answer }];
 }
 
 const LOCKFILE = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|[^/]+\.lock)$/;
@@ -122,6 +162,7 @@ export class FakeLlmClient implements LlmClient {
   readonly effort: string;
   readonly calls: StructuredRequest<unknown>[] = [];
   private readonly script: Partial<Record<LlmStage, FakeAnswer[]>>;
+  private readonly askScript: FakeAsk[];
   private readonly delayMs: number;
   private readonly outageFile?: string;
 
@@ -130,6 +171,7 @@ export class FakeLlmClient implements LlmClient {
     this.effort = options.effort ?? "low";
     this.delayMs = options.delayMs ?? 0;
     this.outageFile = options.outageFile;
+    this.askScript = [...(options.askScript ?? [])];
     this.script = Object.fromEntries(
       Object.entries(options.script ?? {}).map(([k, v]) => [k, [...v]]),
     );
@@ -160,4 +202,53 @@ export class FakeLlmClient implements LlmClient {
         : (next ?? defaultAnswer(req.stage, req.input));
     return validateRaw(req.schema, raw);
   }
+
+  async toolLoop<T>(req: ToolLoopRequest<T>): Promise<ToolLoopResult<T>> {
+    const asked = req as ToolLoopRequest<unknown>;
+    const next = this.askScript.shift();
+    if (next instanceof Error)
+      throw next instanceof LlmRequestError
+        ? next
+        : new LlmRequestError(`The LLM request failed: ${next.message}`);
+    let turns: FakeTurn[] | null = Array.isArray(next) ? [...next] : null;
+    let ids = 0;
+    return runToolLoop(async () => {
+      if (this.delayMs > 0)
+        await sleep(this.delayMs, undefined, { signal: req.signal });
+      if (this.outageFile && existsSync(this.outageFile))
+        throw new LlmRequestError("The LLM is unavailable (demo outage).");
+      turns ??=
+        typeof next === "function"
+          ? [...(await next(asked))]
+          : defaultAskTurns(asked);
+      const turn = turns.shift();
+      if (!turn) throw new Error("FakeLlmClient: the ask script ran out");
+      return toMessage(turn, req.answerTool.name, () => `fake-tool-${++ids}`);
+    }, req);
+  }
+}
+
+function toMessage(
+  turn: FakeTurn,
+  answerTool: string,
+  id: () => string,
+): MessageLike {
+  if ("lookups" in turn)
+    return {
+      content: turn.lookups.map(
+        (l): Block => ({ type: "tool_use", id: id(), ...l }),
+      ),
+      stop_reason: "tool_use",
+    };
+  if ("answer" in turn)
+    return {
+      content: [
+        { type: "tool_use", id: id(), name: answerTool, input: turn.answer },
+      ],
+      stop_reason: "tool_use",
+    };
+  return {
+    content: [{ type: "text", text: turn.text }],
+    stop_reason: turn.stopReason ?? "end_turn",
+  };
 }

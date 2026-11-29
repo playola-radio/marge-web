@@ -1,10 +1,11 @@
 import { assert } from "chai";
 import { rmSync, writeFileSync } from "node:fs";
+import { z } from "zod";
 import { join } from "node:path";
 import { tempDir } from "../repoFixtures.test.js";
 import { outlineSchema, summarizeSchema } from "../pipeline/schema.js";
 import { createLlmClient, FakeLlmClient } from "./index.js";
-import { LlmRequestError } from "./LlmClient.js";
+import { LlmRequestError, type ToolLoopRequest } from "./LlmClient.js";
 import { defaultAnswer } from "./fakeClient.js";
 
 const runs = (...paths: string[]) =>
@@ -137,6 +138,109 @@ describe("FakeLlmClient", () => {
       const start = Date.now();
       await summarize(llm);
       assert.isAtLeast(Date.now() - start, 45);
+    });
+  });
+
+  describe("toolLoop", () => {
+    const ask = (
+      runTool: ToolLoopRequest<{ answer: string }>["runTool"],
+      signal?: AbortSignal,
+    ): ToolLoopRequest<{ answer: string }> => ({
+      system: "",
+      user: [
+        { text: "context", cache: true },
+        {
+          text: "The conversation so far:\n\nReviewer: Why the retry?\n\nYou: Because.\n\nReviewer: Why does the retry delay start at fifteen seconds rather than one?",
+        },
+      ],
+      lookupTools: [
+        { name: "search", description: "", schema: z.object({}) },
+        { name: "read_file", description: "", schema: z.object({}) },
+        { name: "list_dir", description: "", schema: z.object({}) },
+      ],
+      answerTool: {
+        name: "emit_answer",
+        description: "",
+        schema: z.object({ answer: z.string() }),
+      },
+      runTool,
+      signal,
+    });
+
+    it("runs a scripted lookup once, then returns the scripted answer", async () => {
+      const ran: unknown[] = [];
+      const llm = new FakeLlmClient({
+        askScript: [
+          [
+            { lookups: [{ name: "read_file", input: { path: "a.ts" } }] },
+            { answer: { answer: "Scripted." } },
+          ],
+        ],
+      });
+      const res = await llm.toolLoop(
+        ask(async (name, input) => {
+          ran.push([name, input]);
+          return { content: "text" };
+        }),
+      );
+      assert.deepEqual(ran, [["read_file", { path: "a.ts" }]]);
+      assert.isTrue(res.ok);
+      if (res.ok) {
+        assert.deepEqual(res.value, { answer: "Scripted." });
+        assert.equal(res.turns, 2);
+      }
+    });
+
+    it("with no script lists the repo root once, then answers the last question", async () => {
+      const ran: unknown[] = [];
+      const res = await new FakeLlmClient().toolLoop(
+        ask(async (name, input) => {
+          ran.push([name, input]);
+          return { content: "src/" };
+        }),
+      );
+      assert.deepEqual(ran, [["list_dir", { path: "" }]]);
+      assert.isTrue(res.ok);
+      if (res.ok)
+        assert.deepEqual(res.value, {
+          answer: `Fake answer to: ${"Why does the retry delay start at fifteen seconds rather than one?".slice(0, 60)}`,
+        });
+    });
+
+    it("throws LlmRequestError while the outage file exists", async () => {
+      const dir = tempDir("fake-llm-ask");
+      try {
+        const outageFile = join(dir, "outage");
+        writeFileSync(outageFile, "");
+        const llm = new FakeLlmClient({ outageFile });
+        const err = await llm.toolLoop(ask(async () => ({ content: "" }))).then(
+          () => null,
+          (e: unknown) => e,
+        );
+        assert.instanceOf(err, LlmRequestError);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it("waits delayMs before every turn, cut short by the signal", async () => {
+      const llm = new FakeLlmClient({ delayMs: 40 });
+      const start = Date.now();
+      await llm.toolLoop(ask(async () => ({ content: "" })));
+      assert.isAtLeast(Date.now() - start, 75);
+
+      const slow = new FakeLlmClient({ delayMs: 10_000 });
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new Error("deadline")), 20);
+      const aborted = Date.now();
+      const err = await slow
+        .toolLoop(ask(async () => ({ content: "" }), controller.signal))
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      assert.instanceOf(err, Error);
+      assert.isBelow(Date.now() - aborted, 2_000);
     });
   });
 });

@@ -5,17 +5,25 @@ import {
   type MessagesApi,
   toStrictToolSchema,
 } from "./anthropicClient.js";
-import { LlmRequestError } from "./LlmClient.js";
+import { LlmRequestError, type ToolLoopRequest } from "./LlmClient.js";
 
 /** A stand-in for the SDK's `messages.create`, answering from a script. */
-export function mockMessages(
-  responses: (unknown | Error)[],
-): MessagesApi & { requests: Record<string, unknown>[] } {
+export function mockMessages(responses: (unknown | Error)[]): MessagesApi & {
+  requests: Record<string, unknown>[];
+  options: (Record<string, unknown> | undefined)[];
+} {
   const requests: Record<string, unknown>[] = [];
+  const options: (Record<string, unknown> | undefined)[] = [];
   return {
     requests,
-    async create(body: Record<string, unknown>) {
-      requests.push(body);
+    options,
+    async create(
+      body: Record<string, unknown>,
+      opts?: Record<string, unknown>,
+    ) {
+      // A deep copy: the loop's history must not change what was sent.
+      requests.push(structuredClone(body));
+      options.push(opts);
       const next = responses.shift();
       if (next === undefined) throw new Error("mock: no response scripted");
       if (next instanceof Error) throw next;
@@ -152,6 +160,177 @@ describe("AnthropicLlmClient", () => {
     } finally {
       globalThis.fetch = realFetch;
     }
+  });
+});
+
+describe("AnthropicLlmClient.toolLoop", () => {
+  const answerSchema = z.object({ answer: z.string() });
+  const loopReq = (
+    overrides: Partial<ToolLoopRequest<{ answer: string }>> = {},
+  ): ToolLoopRequest<{ answer: string }> => ({
+    system: "You answer questions.",
+    user: [{ text: "the context", cache: true }, { text: "the question" }],
+    lookupTools: [
+      {
+        name: "read_file",
+        description: "Read a file.",
+        schema: z.object({ path: z.string() }),
+      },
+    ],
+    answerTool: {
+      name: "emit_answer",
+      description: "Answer.",
+      schema: answerSchema,
+    },
+    runTool: async () => ({ content: "file text" }),
+    ...overrides,
+  });
+  const lookup = {
+    content: [
+      { type: "thinking", thinking: "look", signature: "s1" },
+      { type: "tool_use", id: "tu1", name: "read_file", input: { path: "a" } },
+    ],
+    stop_reason: "tool_use",
+    usage: { input_tokens: 5, output_tokens: 1 },
+  };
+  const answer = {
+    content: [
+      {
+        type: "tool_use",
+        id: "tu2",
+        name: "emit_answer",
+        input: { answer: "Because." },
+      },
+    ],
+    stop_reason: "tool_use",
+    usage: { input_tokens: 7, output_tokens: 2, cache_read_input_tokens: 4 },
+  };
+
+  it("passes maxRetries: 2 on every loop request while structured passes none", async () => {
+    const messages = mockMessages([
+      lookup,
+      answer,
+      toolUse("emit_summarize", { title: "t", summary: "s" }),
+    ]);
+    const llm = client(messages);
+    const res = await llm.toolLoop(loopReq());
+    assert.isTrue(res.ok);
+    if (res.ok) {
+      assert.deepEqual(res.value, { answer: "Because." });
+      assert.equal(res.turns, 2);
+      assert.deepEqual(res.usage, {
+        inputTokens: 12,
+        outputTokens: 3,
+        cacheCreationInputTokens: 0,
+        cacheReadInputTokens: 4,
+      });
+    }
+    await llm.structured(req);
+    assert.deepEqual(
+      messages.options.slice(0, 2).map((o) => o?.maxRetries),
+      [2, 2],
+    );
+    assert.isUndefined(messages.options[2]);
+  });
+
+  it("offers the same tools in order, with auto tool choice, and echoes thinking verbatim", async () => {
+    const messages = mockMessages([lookup, answer]);
+    await client(messages).toolLoop(loopReq());
+    const [first, second] = messages.requests as {
+      tools: { name: string }[];
+      tool_choice: unknown;
+      max_tokens: number;
+      messages: { role: string; content: Record<string, unknown>[] }[];
+    }[];
+    for (const body of [first, second]) {
+      assert.deepEqual(
+        body.tools.map((t) => t.name),
+        ["read_file", "emit_answer"],
+      );
+      assert.deepEqual(body.tool_choice, { type: "auto" });
+      assert.equal(body.max_tokens, 8_192);
+    }
+    assert.deepEqual(second.messages[1].content, lookup.content);
+  });
+
+  it("marks the context block and the newest message's tail with cache_control, without editing the history", async () => {
+    const messages = mockMessages([lookup, answer]);
+    await client(messages).toolLoop(loopReq());
+    const [first, second] = messages.requests as {
+      messages: { content: Record<string, unknown>[] }[];
+    }[];
+    const eph = { type: "ephemeral" };
+    // First request: the context block is cached, and so is the question (the tail).
+    assert.deepEqual(first.messages[0].content[0].cache_control, eph);
+    assert.deepEqual(first.messages[0].content[1].cache_control, eph);
+    // Second request: the tail moved to the tool result; the question is no longer marked.
+    assert.deepEqual(second.messages[0].content[0].cache_control, eph);
+    assert.notProperty(second.messages[0].content[1], "cache_control");
+    assert.deepEqual(second.messages[2].content.at(-1)!.cache_control, eph);
+    // The echoed assistant content is what the API returned, unmarked.
+    assert.notProperty(second.messages[1].content.at(-1)!, "cache_control");
+  });
+
+  it("throws LlmRequestError with code timeout when its signal is aborted", async () => {
+    const controller = new AbortController();
+    const messages: MessagesApi = {
+      create: async () => {
+        controller.abort(new Error("deadline"));
+        throw new Error("Request was aborted.");
+      },
+    };
+    const err = await client(messages)
+      .toolLoop(loopReq({ signal: controller.signal }))
+      .then(
+        () => null,
+        (e: unknown) => e,
+      );
+    assert.instanceOf(err, LlmRequestError);
+    assert.equal((err as LlmRequestError).code, "timeout");
+  });
+
+  it("throws LlmRequestError with code prompt_too_long for a 400 saying the prompt is too long", async () => {
+    const tooLong = Object.assign(
+      new Error("400 prompt is too long: 210000 tokens > 200000 maximum"),
+      { status: 400 },
+    );
+    const err = await client(mockMessages([tooLong]))
+      .toolLoop(loopReq())
+      .then(
+        () => null,
+        (e: unknown) => e,
+      );
+    assert.instanceOf(err, LlmRequestError);
+    assert.equal((err as LlmRequestError).code, "prompt_too_long");
+  });
+
+  it("gives other API errors no code", async () => {
+    const err = await client(mockMessages([new Error("500 overloaded")]))
+      .toolLoop(loopReq())
+      .then(
+        () => null,
+        (e: unknown) => e,
+      );
+    assert.instanceOf(err, LlmRequestError);
+    assert.isUndefined((err as LlmRequestError).code);
+  });
+
+  it("rethrows an error from runTool unchanged when not aborted", async () => {
+    class LeaseGone extends Error {}
+    const thrown = new LeaseGone("lease lost");
+    const err = await client(mockMessages([lookup]))
+      .toolLoop(
+        loopReq({
+          runTool: async () => {
+            throw thrown;
+          },
+        }),
+      )
+      .then(
+        () => null,
+        (e: unknown) => e,
+      );
+    assert.strictEqual(err, thrown);
   });
 });
 

@@ -13,6 +13,7 @@ import {
   GitCache,
   GitCacheError,
   GitError,
+  GitOutputTooLargeError,
   spawnGit,
   type GitSpawn,
   type PrSource,
@@ -411,5 +412,173 @@ describe("GitCache", () => {
       assert.instanceOf(err, GitCacheError, `${org}/${repo}`);
     }
     assert.isTrue(statSync(root).isDirectory());
+  });
+});
+
+describe("Git helper limits and exit codes", () => {
+  let up: FixtureRepo;
+  before(() => {
+    up = FixtureRepo.create();
+    up.commit("base", { "a.txt": lines("alpha", "beta") });
+  });
+  after(() => up.remove());
+
+  it("kills a command whose stdout passes maxBytes and rejects with a redacted GitOutputTooLargeError", async () => {
+    const git = new Git();
+    const err = await git
+      .run(["cat-file", "-p", "HEAD:a.txt"], {
+        cwd: up.dir,
+        maxBytes: 4,
+        auth: async () => "ghs_secretsecretsecret",
+      })
+      .then(
+        () => null,
+        (e: unknown) => e,
+      );
+    assert.instanceOf(err, GitOutputTooLargeError);
+    assert.instanceOf(err, GitError);
+    const message = (err as Error).message;
+    assert.notInclude(message, "ghs_secretsecretsecret");
+    assert.notInclude(message, basicAuth("ghs_secretsecretsecret"));
+  });
+
+  it("passes timeoutMs and maxBytes from Git.run to the spawner", async () => {
+    const seen: { timeoutMs?: number; maxBytes?: number }[] = [];
+    const git = new Git(async (argv, opts) => {
+      seen.push({ timeoutMs: opts.timeoutMs, maxBytes: opts.maxBytes });
+      return Buffer.from("");
+    });
+    await git.run(["status"], { timeoutMs: 1234, maxBytes: 99 });
+    assert.deepEqual(seen, [{ timeoutMs: 1234, maxBytes: 99 }]);
+  });
+
+  it("reports git grep's exit code: 1 for no matches, 128 for a bad pattern", async () => {
+    const git = new Git();
+    const grep = (pattern: string) =>
+      git
+        .run(["grep", "-n", "-E", "-e", pattern, "HEAD"], { cwd: up.dir })
+        .then(
+          () => null,
+          (e: unknown) => e as GitError,
+        );
+    const none = await grep("no-such-text");
+    assert.instanceOf(none, GitError);
+    assert.strictEqual(none!.exitCode, 1);
+    const bad = await grep("(");
+    assert.instanceOf(bad, GitError);
+    assert.strictEqual(bad!.exitCode, 128);
+    assert.isNotEmpty(bad!.stderr);
+  });
+});
+
+describe("CacheLease.withLock", () => {
+  it("runs two concurrent calls on the same lease one after the other", async () => {
+    const root = tempDir("lock");
+    const { up, base, head } = smallUpstream();
+    try {
+      const cache = new GitCache({ root });
+      const lease = await cache.checkout(
+        source(up, { headSha: head, baseSha: base }),
+      );
+      const events: string[] = [];
+      const work = (name: string) => async () => {
+        events.push(`${name} start`);
+        await new Promise((r) => setTimeout(r, 30));
+        events.push(`${name} end`);
+      };
+      await Promise.all([lease.withLock(work("a")), lease.withLock(work("b"))]);
+      assert.deepEqual(events, ["a start", "a end", "b start", "b end"]);
+      lease.release();
+    } finally {
+      up.remove();
+      removeDir(root);
+    }
+  });
+
+  it("stops waiting for the lock when the signal aborts, and never runs the work", async () => {
+    const root = tempDir("lock-abort");
+    const { up, base, head } = smallUpstream();
+    try {
+      const cache = new GitCache({ root });
+      const lease = await cache.checkout(
+        source(up, { headSha: head, baseSha: base }),
+      );
+      let release!: () => void;
+      const holder = lease.withLock(
+        () => new Promise<void>((r) => (release = r)),
+      );
+      const controller = new AbortController();
+      let ran = false;
+      const waiting = lease.withLock(async () => {
+        ran = true;
+      }, controller.signal);
+      controller.abort(new Error("out of time"));
+      const err = await waiting.then(
+        () => null,
+        (e: Error) => e,
+      );
+      assert.equal(err?.message, "out of time");
+      release();
+      await holder;
+      await lease.withLock(async () => undefined);
+      assert.isFalse(ran);
+      lease.release();
+    } finally {
+      up.remove();
+      removeDir(root);
+    }
+  });
+
+  it("a checkout queued behind the lock stops waiting when its signal aborts", async () => {
+    const root = tempDir("lock-checkout");
+    const { up, base, head } = smallUpstream();
+    try {
+      const cache = new GitCache({ root });
+      const src = source(up, { headSha: head, baseSha: base });
+      const lease = await cache.checkout(src);
+      let release!: () => void;
+      const holder = lease.withLock(
+        () => new Promise<void>((r) => (release = r)),
+      );
+      const controller = new AbortController();
+      const waiting = cache.checkout(src, { signal: controller.signal });
+      setTimeout(() => controller.abort(new Error("out of time")), 20);
+      const err = await waiting.then(
+        () => null,
+        (e: Error) => e,
+      );
+      assert.equal(err?.message, "out of time");
+      release();
+      await holder;
+      lease.release();
+      const again = await cache.checkout(src);
+      again.release();
+    } finally {
+      up.remove();
+      removeDir(root);
+    }
+  });
+
+  it("forwards checkout's signal: an aborted checkout fails", async () => {
+    const root = tempDir("signal");
+    const { up, base, head } = smallUpstream();
+    try {
+      const cache = new GitCache({ root });
+      const controller = new AbortController();
+      controller.abort(new Error("stop"));
+      const err = await cache
+        .checkout(source(up, { headSha: head, baseSha: base }), {
+          signal: controller.signal,
+          timeoutMs: 30_000,
+        })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      assert.instanceOf(err, Error);
+    } finally {
+      up.remove();
+      removeDir(root);
+    }
   });
 });

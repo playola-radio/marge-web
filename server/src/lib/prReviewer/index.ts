@@ -2,6 +2,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Sequelize } from "sequelize";
 import { getSequelize } from "../../db/index.js";
+import { AskRunner, AskStore } from "./ask/askRunner.js";
 import { GitCache } from "./gitCache.js";
 import type { GitHubSource } from "./github.js";
 import { createGitHubSource } from "./githubSource.js";
@@ -13,6 +14,8 @@ export { PIPELINE_VERSION, Runner } from "./runner.js";
 
 export interface PrReviewer {
   runner: Runner;
+  /** Answers questions about a PR (design 004). */
+  askRunner: AskRunner;
   sequelize: Sequelize;
   github: GitHubSource;
 }
@@ -54,13 +57,13 @@ export function startPrReviewer(
   }
 
   const concurrency = Number(env.PR_REVIEWER_WRITE_CONCURRENCY);
+  // One cache for both runners, so its size caps and per-PR locks hold across them.
+  const gitCache = new GitCache({ root: join(tmpdir(), "marge-pr-reviewer") });
   const runner = new Runner({
     store: new RunStore(sequelize),
     execute: createExecutor({
       github,
-      gitCache: new GitCache({
-        root: join(tmpdir(), "marge-pr-reviewer"),
-      }),
+      gitCache,
       llm,
       cache: new PostgresStageCache(sequelize),
       concurrency:
@@ -70,7 +73,15 @@ export function startPrReviewer(
     }),
     log,
   });
+  const askRunner = new AskRunner({
+    store: new AskStore(sequelize),
+    llm,
+    gitCache,
+    github,
+    log,
+  });
   runner.start();
+  askRunner.start();
   log(`pr_reviewer_on model=${llm.model}`);
-  return { runner, sequelize, github };
+  return { runner, askRunner, sequelize, github };
 }

@@ -35,7 +35,8 @@ make demo-env
 
 It starts Postgres, rebuilds the `marge_demo` database (from production or sample data), builds the server and
 website from the checked-out code, runs migrations, resets the PR reviewer's canned pull requests, waits until
-everything answers, then prints the URLs. It fails loudly if the PR reviewer is off (its endpoints answer 503).
+everything answers, then prints the URLs. It fails loudly if the PR reviewer or its questions are off (their
+endpoints answer 503): it checks both `GET …/pulls/42/runs/latest` and `GET …/pulls/42/threads` before it reports ready.
 First run takes about a minute (image builds); a re-run takes a few seconds. It is safe to re-run at any time;
 each run starts the database over.
 
@@ -60,6 +61,11 @@ The server runs the PR reviewer (design 003) with two offline stand-ins, set in 
 - `PR_REVIEWER_LLM=fake`: scripted answers in place of the LLM, written from the pull request's own commits. One
   chapter per commit, headed by its subject and introduced by its message, lockfiles left out ("not in a
   chapter"), and a 1.5 s pause per answer so the stage progress shows on screen.
+- The same fake answers **questions** (design 004). Each question runs the real ask worker and tool loop: the fake
+  makes one real lookup (it lists the repo root, read from the git cache at the run's pinned head, so the thread
+  shows the activity "Listing the repo root…" for 1.5 s), then answers `Fake answer to: <the question's first 60
+  characters>`, recorded as having checked one folder. While `make demo-llm-outage` is on, every question fails
+  with "The model couldn't be reached."; `make demo-llm-restore`, then Ask again answers it.
 
 | Pull request                                        | Use it for                     |
 | --------------------------------------------------- | ------------------------------ |
@@ -83,6 +89,20 @@ at `/dev-user`. For each Done-when item:
    summary runs again.
 7. **Survives a redeploy.** `make demo-clear-git-cache` and/or
    `docker compose -p marge-demo -f docker-compose.demo.yml restart server`, then reload #42.
+
+### Questions (design 004)
+
+Questions need a ready run: open #42 first so its chapters are generated. The server side (PR 1 of 004) has no
+page yet; its endpoints can be driven with `curl` and the dev user's token
+(`curl -X POST http://localhost:3030/v1/auth/dev-login`):
+
+- `POST /v1/pr-reviewer/runs/<runId>/threads` with `{"anchor":{"kind":"general"},"question":"…"}` asks; poll
+  `GET /v1/pr-reviewer/playola-demo/station-scheduler/pulls/42/threads` to see `queued` → `asking` (with the
+  activity line) → `answered`.
+- With `make demo-llm-outage` on, the thread ends `failed`; after `make demo-llm-restore`,
+  `POST …/threads/<threadId>/messages` (Ask again) answers it.
+- Each settled answer logs one `pr_reviewer_ask {…}` line (`docker compose -p marge-demo -f docker-compose.demo.yml
+  logs server | grep pr_reviewer_ask`).
 
 `make demo-env` resets all of this: the canned repositories, the git cache and the outage switch.
 

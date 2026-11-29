@@ -68,23 +68,29 @@ echo "==> Resetting the PR reviewer's canned GitHub, git cache and LLM outage sw
 compose exec -T server rm -rf /tmp/marge-pr-reviewer-github /tmp/marge-pr-reviewer /tmp/marge-demo-llm-outage
 
 PR_PATH="playola-demo/station-scheduler/pulls/42"
-echo "==> Checking the PR reviewer is on (GET /v1/pr-reviewer/$PR_PATH/runs/latest)"
 TOKEN=$(curl -fsS -X POST http://localhost:3030/v1/auth/dev-login |
   sed -n 's/.*"margeToken":"\([^"]*\)".*/\1/p')
-BODY=$(mktemp)
-STATUS=$(curl -sS -o "$BODY" -w '%{http_code}' -H "Authorization: Bearer $TOKEN" \
-  "http://localhost:3030/v1/pr-reviewer/$PR_PATH/runs/latest" || true)
-if [ "$STATUS" != "200" ]; then
-  echo >&2
-  echo "ERROR: the PR reviewer answered HTTP $STATUS, not 200:" >&2
-  cat "$BODY" >&2
-  echo >&2
-  echo "The reviewer logs why it is off at startup:" >&2
-  compose logs server | grep pr_reviewer >&2 || true
-  rm -f "$BODY"
-  exit 1
-fi
-rm -f "$BODY"
+# Fails the bring-up unless the PR reviewer route answers 200 (503 means off).
+check_route() {
+  local what=$1 path=$2 body status
+  echo "==> Checking $what (GET $path)"
+  body=$(mktemp)
+  status=$(curl -sS -o "$body" -w '%{http_code}' -H "Authorization: Bearer $TOKEN" \
+    "http://localhost:3030$path" || true)
+  if [ "$status" != "200" ]; then
+    echo >&2
+    echo "ERROR: $what answered HTTP $status, not 200:" >&2
+    cat "$body" >&2
+    echo >&2
+    echo "The reviewer logs why it is off at startup:" >&2
+    compose logs server | grep pr_reviewer >&2 || true
+    rm -f "$body"
+    exit 1
+  fi
+  rm -f "$body"
+}
+check_route "the PR reviewer is on" "/v1/pr-reviewer/$PR_PATH/runs/latest"
+check_route "PR reviewer questions are on" "/v1/pr-reviewer/$PR_PATH/threads"
 
 echo
 echo "Demo environment ready ($DATA_SOURCE)."

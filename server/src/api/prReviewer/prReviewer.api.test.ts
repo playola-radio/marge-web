@@ -118,6 +118,11 @@ const ROUTES: [string, string][] = [
   ["get", `/v1/pr-reviewer/runs/${RUN_ID}/files?path=README.md`],
   ["put", `/v1/pr-reviewer/runs/${RUN_ID}/chapters/setup-timeouts/reviewed`],
   ["delete", `/v1/pr-reviewer/runs/${RUN_ID}/chapters/setup-timeouts/reviewed`],
+  ["get", "/v1/pr-reviewer/playola-radio/playola/pulls/123/threads"],
+  ["post", `/v1/pr-reviewer/runs/${RUN_ID}/threads`],
+  ["post", `/v1/pr-reviewer/runs/${RUN_ID}/threads/${RUN_ID}/messages`],
+  ["put", `/v1/pr-reviewer/runs/${RUN_ID}/threads/${RUN_ID}/resolved`],
+  ["delete", `/v1/pr-reviewer/runs/${RUN_ID}/threads/${RUN_ID}/resolved`],
 ];
 
 function call(app: ReturnType<typeof makeApp>, method: string, path: string) {
@@ -164,6 +169,7 @@ const dbUrl = process.env.DATABASE_URL;
   let sequelize: Sequelize;
   let github: FakeGitHub;
   let wakes: number;
+  let askWakes: number;
   let app: ReturnType<typeof makeApp>;
   let org: string;
   const repo = "playola";
@@ -182,11 +188,15 @@ const dbUrl = process.env.DATABASE_URL;
     github = new FakeGitHub();
     github.set(org, repo, prNumber, prInfo());
     wakes = 0;
+    askWakes = 0;
     app = makeApp({
       sequelize,
       github,
       wake: () => {
         wakes += 1;
+      },
+      wakeAsk: () => {
+        askWakes += 1;
       },
     });
   });
@@ -212,6 +222,7 @@ const dbUrl = process.env.DATABASE_URL;
       failure?: string;
       attempt?: number;
       files?: { path: string; text: string }[];
+      document?: Json;
     } = {},
   ): Promise<string> {
     const status = opts.status ?? "ready";
@@ -261,7 +272,12 @@ const dbUrl = process.env.DATABASE_URL;
       await sequelize.query(
         `INSERT INTO pr_reviewer_documents (run_id, document, created_at)
          VALUES ($id, $doc::jsonb, now())`,
-        { bind: { id: row.id, doc: JSON.stringify(fixtureDocument) } },
+        {
+          bind: {
+            id: row.id,
+            doc: JSON.stringify(opts.document ?? fixtureDocument),
+          },
+        },
       );
       for (const f of opts.files ?? [])
         await sequelize.query(
@@ -722,6 +738,412 @@ const dbUrl = process.env.DATABASE_URL;
         { bind: { id }, type: QueryTypes.SELECT },
       );
       assert.lengthOf(rows, 0);
+    });
+  });
+
+  describe("ask threads", () => {
+    const ann = "ann@playola.fm";
+    const bob = "bob@playola.fm";
+    const as = (email: string) => `Bearer ${token(email)}`;
+    const lines = {
+      kind: "lines",
+      chapterKey: "retry-logic",
+      step: 0,
+      path: "src/retry.ts",
+      side: "new",
+      start: 1,
+      end: 2,
+    };
+
+    const ask = (
+      runId: string,
+      body: Json,
+      email = ann,
+    ): Promise<request.Response> =>
+      request(app)
+        .post(`/v1/pr-reviewer/runs/${runId}/threads`)
+        .set("Authorization", as(email))
+        .send(body);
+    const follow = (
+      runId: string,
+      threadId: string,
+      question: unknown,
+      email = ann,
+    ): Promise<request.Response> =>
+      request(app)
+        .post(`/v1/pr-reviewer/runs/${runId}/threads/${threadId}/messages`)
+        .set("Authorization", as(email))
+        .send({ question });
+    const resolve = (
+      method: "put" | "delete",
+      runId: string,
+      threadId: string,
+      email = ann,
+    ): Promise<request.Response> => {
+      const path = `/v1/pr-reviewer/runs/${runId}/threads/${threadId}/resolved`;
+      const agent = request(app);
+      const req = method === "put" ? agent.put(path) : agent.delete(path);
+      return req.set("Authorization", as(email));
+    };
+    const list = (email = ann, n = prNumber): Promise<request.Response> =>
+      request(app)
+        .get(`/v1/pr-reviewer/${org}/${repo}/pulls/${n}/threads`)
+        .set("Authorization", as(email));
+
+    /** Settles a thread as the worker would. */
+    async function settle(
+      threadId: string,
+      status: "answered" | "failed",
+    ): Promise<void> {
+      await sequelize.query(
+        `UPDATE pr_reviewer_threads
+            SET status = $status,
+                failure = CASE WHEN $status = 'failed' THEN 'The model couldn''t be reached.' END
+          WHERE id = $threadId`,
+        { bind: { threadId, status } },
+      );
+      if (status === "answered")
+        await sequelize.query(
+          `INSERT INTO pr_reviewer_thread_messages
+             (thread_id, seq, role, body, lookups, model, created_at)
+           SELECT $threadId, max(seq) + 1, 'assistant', 'An answer.',
+                  '[{"kind":"list","path":""}]'::jsonb, 'fake', now()
+             FROM pr_reviewer_thread_messages WHERE thread_id = $threadId`,
+          { bind: { threadId } },
+        );
+    }
+
+    async function askedThread(runId: string, email = ann): Promise<Json> {
+      const res = await ask(
+        runId,
+        { anchor: { kind: "general" }, question: "Why?" },
+        email,
+      );
+      assert.equal(res.status, 201, JSON.stringify(res.body));
+      return res.body.thread;
+    }
+
+    it("creates a queued thread with its first message and wakes the ask worker (201)", async () => {
+      const runId = await insertRun();
+      const res = await ask(runId, {
+        anchor: lines,
+        question: "  Why is the delay 15s?\n",
+      });
+      assert.equal(res.status, 201, JSON.stringify(res.body));
+      const t = res.body.thread;
+      assert.hasAllKeys(t, [
+        "id",
+        "runId",
+        "headSha",
+        "anchor",
+        "chapterNumber",
+        "status",
+        "activity",
+        "failure",
+        "resolved",
+        "messages",
+        "createdAt",
+        "updatedAt",
+      ]);
+      assert.include(t, {
+        runId,
+        headSha: HEAD_A,
+        chapterNumber: 2,
+        status: "queued",
+        activity: null,
+        failure: null,
+        resolved: false,
+      });
+      assert.deepEqual(t.anchor, lines);
+      assert.lengthOf(t.messages, 1);
+      assert.include(t.messages[0], {
+        role: "user",
+        body: "Why is the delay 15s?",
+        lookups: null,
+        model: null,
+      });
+      assert.equal(new Date(t.createdAt).toISOString(), t.createdAt);
+      assert.equal(askWakes, 1);
+    });
+
+    it("stores the asker's email lowercased", async () => {
+      const runId = await insertRun();
+      await askedThread(runId, "Ann@Playola.FM");
+      const [row] = await sequelize.query<{ user_email: string }>(
+        `SELECT user_email FROM pr_reviewer_threads WHERE run_id = $runId`,
+        { bind: { runId }, type: QueryTypes.SELECT },
+      );
+      assert.equal(row.user_email, ann);
+      assert.lengthOf((await list(ann)).body.threads, 1);
+    });
+
+    it("refuses an empty, too long or NUL-only question with invalid_question", async () => {
+      const runId = await insertRun();
+      for (const question of ["", "   ", "x".repeat(4_001), "\0 \0", 42]) {
+        const res = await ask(runId, { anchor: { kind: "general" }, question });
+        assert.equal(res.status, 400, String(question).slice(0, 10));
+        assert.deepEqual(res.body, { error: "invalid_question" });
+      }
+      const ok = await ask(runId, {
+        anchor: { kind: "general" },
+        question: "x".repeat(4_000),
+      });
+      assert.equal(ok.status, 201);
+      assert.equal(askWakes, 1);
+    });
+
+    it("refuses an anchor outside the document or of the wrong shape with invalid_anchor", async () => {
+      const runId = await insertRun();
+      const bad: unknown[] = [
+        undefined,
+        { kind: "file" },
+        { kind: "chapter", chapterKey: "no-such-chapter" },
+        { kind: "chapter", chapterKey: "retry-logic", extra: 1 },
+        { ...lines, step: 5 },
+        { ...lines, path: "src/setup.ts" },
+        { ...lines, start: 0 },
+        { ...lines, start: 3, end: 2 },
+        { ...lines, step: 0.5 },
+        { ...lines, side: "both" },
+      ];
+      for (const anchor of bad) {
+        const res = await ask(runId, { anchor, question: "Why?" });
+        assert.equal(res.status, 400, JSON.stringify(anchor));
+        assert.deepEqual(res.body, { error: "invalid_anchor" });
+      }
+      // README.md is shown in retry-logic's second step.
+      const ok = await ask(runId, {
+        anchor: { ...lines, step: 1, path: "README.md", side: "old" },
+        question: "Why?",
+      });
+      assert.equal(ok.status, 201);
+    });
+
+    it("answers 404 for an unknown run and 409 run_not_ready on a generating run", async () => {
+      const unknown = await ask(randomUUID(), {
+        anchor: { kind: "general" },
+        question: "Why?",
+      });
+      assert.equal(unknown.status, 404);
+      assert.deepEqual(unknown.body, { error: "run_not_found" });
+      const generating = await insertRun({ status: "generating" });
+      const res = await ask(generating, {
+        anchor: { kind: "general" },
+        question: "Why?",
+      });
+      assert.equal(res.status, 409);
+      assert.deepEqual(res.body, { error: "run_not_ready" });
+    });
+
+    it("refuses a 4th question in flight with 429, also for a follow-up", async () => {
+      const runId = await insertRun();
+      const first = await askedThread(runId);
+      await askedThread(runId);
+      await askedThread(runId);
+      const fourth = await ask(runId, {
+        anchor: { kind: "general" },
+        question: "One more?",
+      });
+      assert.equal(fourth.status, 429);
+      assert.deepEqual(fourth.body, { error: "too_many_active_questions" });
+      // An answered thread's follow-up would be the 4th in flight too.
+      const done = await askedThread(runId, bob);
+      await settle(done.id, "answered");
+      await sequelize.query(
+        `UPDATE pr_reviewer_threads SET user_email = $ann WHERE id = $id`,
+        { bind: { ann, id: done.id } },
+      );
+      const again = await follow(runId, done.id, "And?");
+      assert.equal(again.status, 429);
+      // Once one settles, there's room again.
+      await settle(first.id, "answered");
+      assert.equal((await follow(runId, done.id, "And?")).status, 201);
+    });
+
+    it("lets exactly one of two simultaneous asks through at 2 in flight", async () => {
+      const runId = await insertRun();
+      await askedThread(runId);
+      await askedThread(runId);
+      const results = await Promise.all([
+        ask(runId, { anchor: { kind: "general" }, question: "A?" }),
+        ask(runId, { anchor: { kind: "general" }, question: "B?" }),
+      ]);
+      assert.deepEqual(results.map((r) => r.status).sort(), [201, 429]);
+    });
+
+    it("lists the caller's threads across the PR's runs, newest first, with each run's id, sha and chapter number", async () => {
+      const oldRun = await insertRun({ ageSeconds: 120 });
+      const doc = structuredClone(fixtureDocument);
+      doc.chapters.splice(1, 0, {
+        ...doc.chapters[0],
+        key: "inserted",
+        number: 2,
+      });
+      doc.chapters[2].number = 3;
+      const newRun = await insertRun({ headSha: HEAD_B, document: doc });
+      const general = await askedThread(oldRun);
+      const onOld = await ask(oldRun, {
+        anchor: { kind: "chapter", chapterKey: "retry-logic" },
+        question: "Old?",
+      });
+      await settle(onOld.body.thread.id, "answered");
+      const onNew = await ask(newRun, {
+        anchor: { kind: "chapter", chapterKey: "retry-logic" },
+        question: "New?",
+      });
+      await askedThread(newRun, bob);
+
+      const res = await list();
+      assert.equal(res.status, 200);
+      const threads = res.body.threads as Json[];
+      assert.deepEqual(
+        threads.map((t) => t.id),
+        [onNew.body.thread.id, onOld.body.thread.id, general.id],
+      );
+      assert.deepEqual(
+        threads.map((t) => [t.runId, t.headSha, t.chapterNumber]),
+        [
+          [newRun, HEAD_B, 3],
+          [oldRun, HEAD_A, 2],
+          [oldRun, HEAD_A, null],
+        ],
+      );
+      const answered = threads[1];
+      assert.equal(answered.status, "answered");
+      assert.deepEqual(
+        answered.messages.map((m: Json) => [m.role, m.lookups, m.model]),
+        [
+          ["user", null, null],
+          ["assistant", [{ kind: "list", path: "" }], "fake"],
+        ],
+      );
+      assert.deepEqual((await list(ann, 999)).body, { threads: [] });
+      const bad = await request(app)
+        .get(`/v1/pr-reviewer/${org}/${repo}/pulls/abc/threads`)
+        .set("Authorization", as(ann));
+      assert.equal(bad.status, 404);
+      assert.deepEqual(bad.body, { error: "pr_not_found" });
+    });
+
+    it("hides another user's thread: absent from their list, 404 on messages and resolved", async () => {
+      const runId = await insertRun();
+      const t = await askedThread(runId);
+      await settle(t.id, "answered");
+      assert.deepEqual((await list(bob)).body, { threads: [] });
+      for (const res of [
+        await follow(runId, t.id, "Mine now?", bob),
+        await resolve("put", runId, t.id, bob),
+        await resolve("delete", runId, t.id, bob),
+      ]) {
+        assert.equal(res.status, 404);
+        assert.deepEqual(res.body, { error: "thread_not_found" });
+      }
+    });
+
+    it("answers 404 thread_not_found for a malformed id or a thread on another run", async () => {
+      const runId = await insertRun();
+      const other = await insertRun({ headSha: HEAD_B });
+      const t = await askedThread(runId);
+      await settle(t.id, "answered");
+      for (const [r, id] of [
+        [runId, "not-a-uuid"],
+        ["not-a-uuid", t.id],
+        [other, t.id],
+      ]) {
+        for (const res of [
+          await follow(r, id, "Hi?"),
+          await resolve("put", r, id),
+          await resolve("delete", r, id),
+        ]) {
+          assert.equal(res.status, 404, `${r} ${id}`);
+          assert.deepEqual(res.body, { error: "thread_not_found" });
+        }
+      }
+    });
+
+    it("appends a follow-up on an answered thread as seq 3 and requeues it", async () => {
+      const runId = await insertRun();
+      const t = await askedThread(runId);
+      await settle(t.id, "answered");
+      const res = await follow(runId, t.id, " And if it fails twice? ");
+      assert.equal(res.status, 201);
+      const thread = res.body.thread;
+      assert.equal(thread.status, "queued");
+      assert.deepEqual(
+        thread.messages.map((m: Json) => [m.role, m.body]),
+        [
+          ["user", "Why?"],
+          ["assistant", "An answer."],
+          ["user", "And if it fails twice?"],
+        ],
+      );
+      const [seq] = await sequelize.query<{ seq: number }>(
+        `SELECT max(seq) AS seq FROM pr_reviewer_thread_messages WHERE thread_id = $id`,
+        { bind: { id: t.id }, type: QueryTypes.SELECT },
+      );
+      assert.equal(seq.seq, 3);
+      assert.equal(askWakes, 2);
+    });
+
+    it("replaces the unanswered question on a failed thread (Ask again)", async () => {
+      const runId = await insertRun();
+      const t = await askedThread(runId);
+      await settle(t.id, "failed");
+      await new Promise((r) => setTimeout(r, 20));
+      const res = await follow(runId, t.id, "Why, really?");
+      assert.equal(res.status, 201);
+      const thread = res.body.thread;
+      assert.include(thread, { status: "queued", failure: null });
+      assert.lengthOf(thread.messages, 1);
+      assert.equal(thread.messages[0].body, "Why, really?");
+      assert.equal(thread.messages[0].id, t.messages[0].id);
+      assert.isAbove(
+        Date.parse(thread.messages[0].createdAt),
+        Date.parse(t.messages[0].createdAt),
+      );
+      const [row] = await sequelize.query<{ attempt: number }>(
+        `SELECT attempt FROM pr_reviewer_threads WHERE id = $id`,
+        { bind: { id: t.id }, type: QueryTypes.SELECT },
+      );
+      assert.equal(row.attempt, 0);
+    });
+
+    it("refuses a follow-up while the thread is queued, and lets one of two simultaneous follow-ups through", async () => {
+      const runId = await insertRun();
+      const t = await askedThread(runId);
+      const queued = await follow(runId, t.id, "Again?");
+      assert.equal(queued.status, 409);
+      assert.deepEqual(queued.body, { error: "thread_asking" });
+      await settle(t.id, "answered");
+      const both = await Promise.all([
+        follow(runId, t.id, "One?"),
+        follow(runId, t.id, "Two?"),
+      ]);
+      assert.deepEqual(both.map((r) => r.status).sort(), [201, 409]);
+    });
+
+    it("resolves and reopens idempotently (204), and a follow-up clears resolved", async () => {
+      const runId = await insertRun();
+      const t = await askedThread(runId);
+      await settle(t.id, "answered");
+      const resolvedAt = async () =>
+        (
+          await sequelize.query<{ resolved_at: Date | null }>(
+            `SELECT resolved_at FROM pr_reviewer_threads WHERE id = $id`,
+            { bind: { id: t.id }, type: QueryTypes.SELECT },
+          )
+        )[0].resolved_at;
+      assert.equal((await resolve("put", runId, t.id)).status, 204);
+      const first = await resolvedAt();
+      assert.equal((await resolve("put", runId, t.id)).status, 204);
+      assert.deepEqual(await resolvedAt(), first);
+      assert.isTrue((await list()).body.threads[0].resolved);
+      assert.equal((await resolve("delete", runId, t.id)).status, 204);
+      assert.equal((await resolve("delete", runId, t.id)).status, 204);
+      assert.isFalse((await list()).body.threads[0].resolved);
+      await resolve("put", runId, t.id);
+      const res = await follow(runId, t.id, "Reopen?");
+      assert.isFalse(res.body.thread.resolved);
     });
   });
 });

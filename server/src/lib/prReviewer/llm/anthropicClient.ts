@@ -7,16 +7,33 @@ import {
   type LlmClient,
   type StructuredRequest,
   type StructuredResult,
+  type ToolLoopRequest,
+  type ToolLoopResult,
 } from "./LlmClient.js";
+import {
+  markTail,
+  runToolLoop,
+  type LoopMessage,
+  type MessageLike,
+} from "./toolLoop.js";
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
 export const DEFAULT_EFFORT = "low";
 const MAX_TOKENS = 16_000;
+/** Per tool-loop request; no streaming, so an answer stays well under the SDK's non-streaming limit. */
+export const ANSWER_MAX_TOKENS = 8_192;
+/** The tool loop's requests retry transient API errors; `structured()` never does. */
+const LOOP_MAX_RETRIES = 2;
 
 /** The slice of the SDK's `client.messages` this client uses (mocked in tests). */
 export interface MessagesApi {
-  create(body: Record<string, unknown>): Promise<unknown>;
+  create(
+    body: Record<string, unknown>,
+    options?: { maxRetries?: number; signal?: AbortSignal },
+  ): Promise<unknown>;
 }
+
+const PROMPT_TOO_LONG = /prompt is too long/i;
 
 export interface AnthropicLlmClientOptions {
   /** Injected in tests; otherwise the SDK client is built from `apiKey`. */
@@ -111,5 +128,61 @@ export class AnthropicLlmClient implements LlmClient {
         error: `The response did not call the \`${name}\` tool.`,
       };
     return validateRaw(req.schema, call.input);
+  }
+
+  /**
+   * Answers with lookups (design 004): the shared loop, one request per turn,
+   * each retried by the SDK up to twice. Errors come out as LlmRequestError —
+   * code `timeout` when `req.signal` was aborted, `prompt_too_long` for the
+   * API's 400 — except an error thrown by `runTool`, which is rethrown as is.
+   */
+  async toolLoop<T>(req: ToolLoopRequest<T>): Promise<ToolLoopResult<T>> {
+    const tools = [...req.lookupTools, req.answerTool].map((t) => ({
+      name: t.name,
+      description: t.description,
+      input_schema: toStrictToolSchema(t.schema),
+    }));
+    const send = async (messages: LoopMessage[]) => {
+      try {
+        return (await this.messages.create(
+          {
+            model: this.model,
+            max_tokens: req.maxTokens ?? ANSWER_MAX_TOKENS,
+            system: req.system,
+            messages: markTail(messages),
+            tools,
+            tool_choice: { type: "auto" },
+            output_config: { effort: this.effort },
+          },
+          { maxRetries: LOOP_MAX_RETRIES, signal: req.signal },
+        )) as MessageLike;
+      } catch (err) {
+        const message = (err as Error)?.message ?? String(err);
+        if (req.signal?.aborted)
+          throw new LlmRequestError(
+            `The LLM request timed out: ${message}`,
+            "timeout",
+          );
+        if (
+          (err as { status?: unknown })?.status === 400 &&
+          PROMPT_TOO_LONG.test(message)
+        )
+          throw new LlmRequestError(
+            `The LLM request failed: ${message}`,
+            "prompt_too_long",
+          );
+        throw new LlmRequestError(`The LLM request failed: ${message}`);
+      }
+    };
+    try {
+      return await runToolLoop(send, req);
+    } catch (err) {
+      if (req.signal?.aborted && !(err instanceof LlmRequestError))
+        throw new LlmRequestError(
+          `The LLM request timed out: ${(err as Error)?.message ?? String(err)}`,
+          "timeout",
+        );
+      throw err;
+    }
   }
 }
