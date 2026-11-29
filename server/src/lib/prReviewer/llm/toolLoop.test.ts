@@ -2,10 +2,7 @@ import { assert } from "chai";
 import { z } from "zod";
 import type { ToolLoopRequest } from "./LlmClient.js";
 import {
-  clipResult,
-  markTail,
   MAX_LOOKUPS,
-  noLookupsLeft,
   RESULT_MAX_CHARS,
   runToolLoop,
   type Block,
@@ -120,7 +117,6 @@ describe("runToolLoop", () => {
       request(async () => ({ content: "x".repeat(RESULT_MAX_CHARS + 50) })),
     );
     const sent = requests[1][2].content[0].content as string;
-    assert.equal(sent, clipResult("x".repeat(RESULT_MAX_CHARS + 50)));
     assert.include(sent, "[cut: 50 more characters not shown]");
     assert.isBelow(sent.length, RESULT_MAX_CHARS + 100);
   });
@@ -141,7 +137,7 @@ describe("runToolLoop", () => {
     const ninth = requests[MAX_LOOKUPS].at(-1)!.content;
     assert.deepEqual(ninth.at(-1), {
       type: "text",
-      text: noLookupsLeft("emit_answer"),
+      text: "No lookups left. Answer now by calling emit_answer.",
     });
     const tenth = requests[MAX_LOOKUPS + 1].at(-1)!.content;
     assert.equal(tenth[0].is_error, true);
@@ -181,23 +177,5 @@ describe("runToolLoop", () => {
     );
     assert.equal(err?.message, "deadline");
     assert.lengthOf(requests, 1);
-  });
-});
-
-describe("markTail", () => {
-  it("marks the newest message's last block on a copy only", () => {
-    const history: LoopMessage[] = [
-      { role: "user", content: [{ type: "text", text: "a" }] },
-      { role: "assistant", content: [{ type: "text", text: "b" }] },
-    ];
-    const before = structuredClone(history);
-    const marked = markTail(history);
-    assert.deepEqual(history, before);
-    assert.deepEqual(marked[1].content[0], {
-      type: "text",
-      text: "b",
-      cache_control: { type: "ephemeral" },
-    });
-    assert.notProperty(marked[0].content[0], "cache_control");
   });
 });

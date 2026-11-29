@@ -104,7 +104,7 @@ async function until(check: () => boolean | Promise<boolean>, what: string) {
 
   function makeRunner(
     llm: FakeLlmClient,
-    opts: { concurrency?: number; answerTimeoutMs?: number } = {},
+    opts: { answerTimeoutMs?: number } = {},
   ) {
     runner = new AskRunner({
       store: new AskStore(sequelize, 2_000),
@@ -344,6 +344,17 @@ async function until(check: () => boolean | Promise<boolean>, what: string) {
 
   it("says the model didn't give an answer when it ends with no answer and no text", () =>
     failsWith([{ text: "" }], FAILURE.noAnswer));
+
+  it("does not take narration beside a tool call as the answer", () =>
+    failsWith(
+      [
+        {
+          text: "Let me check `server.ts` to confirm.",
+          stopReason: "tool_use",
+        },
+      ],
+      FAILURE.noAnswer,
+    ));
 
   it("answers at most 4 threads at once, starting the 5th only when one settles", async () => {
     const runId = await insertRun();

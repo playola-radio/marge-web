@@ -110,24 +110,23 @@ const listed = (files: readonly DiffFile[]) =>
   files.map((f) => `${fileName(f)} (${f.status})`);
 
 /**
- * The files' diff, whole files in order while they fit in `budget`; a file
+ * The files' diff, whole files in order while they fit in `DIFF_BUDGET`; a file
  * that doesn't fit is skipped (a small one after it still goes in) and named
  * under "Not shown".
  */
 function diffWithin(
   files: readonly DiffFile[],
-  budget: number,
   intro: { full: string; partial: string },
 ): string[] {
   const sections = files.map(renderFile);
   const full = sections.join(SEP);
-  if (full.length <= budget) return [intro.full, full];
+  if (full.length <= DIFF_BUDGET) return [intro.full, full];
   const kept: string[] = [];
   const skipped: DiffFile[] = [];
   let used = 0;
   sections.forEach((section, i) => {
     const next = used + (kept.length ? SEP.length : 0) + section.length;
-    if (next > budget) skipped.push(files[i]);
+    if (next > DIFF_BUDGET) skipped.push(files[i]);
     else {
       used = next;
       kept.push(section);
@@ -167,20 +166,16 @@ function chapterFiles(doc: ChaptersDocument, c: Chapter): DiffFile[] {
 }
 
 /** The context block for a `lines` or `chapter` question: the same for every question in the chapter. */
-function chapterContext(
-  doc: ChaptersDocument,
-  c: Chapter,
-  budget: number,
-): string {
+function chapterContext(doc: ChaptersDocument, c: Chapter): string {
   const arc = doc.chapters.map(
     (ch) =>
       `${ch.number}. ${ch.headline}${ch.key === c.key ? "  (the question is about this chapter)" : ""}`,
   );
   const all = doc.files.map(renderFile).join(SEP);
   const diff =
-    all.length <= budget
+    all.length <= DIFF_BUDGET
       ? ["The full diff, one section per file:", all]
-      : diffWithin(chapterFiles(doc, c), budget, {
+      : diffWithin(chapterFiles(doc, c), {
           full: `The full diff is too long to include; here are the files in chapter ${c.number}. Read other files with read_file:`,
           partial: `The full diff is too long to include; here are the files in chapter ${c.number} that fit, in diff order. Read other files with read_file:`,
         });
@@ -202,7 +197,7 @@ function chapterContext(
 }
 
 /** The context block for a `general` question: the same for every general question on the run. */
-function generalContext(doc: ChaptersDocument, budget: number): string {
+function generalContext(doc: ChaptersDocument): string {
   const chapters = doc.chapters
     .map((c) =>
       [
@@ -220,7 +215,7 @@ function generalContext(doc: ChaptersDocument, budget: number): string {
     "",
     chapters,
     "",
-    ...diffWithin(doc.files, budget, {
+    ...diffWithin(doc.files, {
       full: "The full diff, one section per file:",
       partial:
         "The full diff is too long to include; here are the first files that fit, in diff order:",
@@ -265,17 +260,16 @@ export function buildAskPrompt(
   doc: ChaptersDocument,
   anchor: ThreadAnchor,
   messages: readonly PromptMessage[],
-  { diffBudget = DIFF_BUDGET }: { diffBudget?: number } = {},
 ): UserBlock[] {
   if (anchor.kind === "general")
     return [
-      { text: generalContext(doc, diffBudget), cache: true },
+      { text: generalContext(doc), cache: true },
       { text: conversation(messages).join("\n") },
     ];
   const chapter = doc.chapters.find((c) => c.key === anchor.chapterKey);
   if (!chapter)
     throw new Error(`The document has no chapter "${anchor.chapterKey}"`);
-  const context = chapterContext(doc, chapter, diffBudget);
+  const context = chapterContext(doc, chapter);
   let about: string[];
   if (anchor.kind === "chapter") {
     about = [`Asking about Chapter ${chapter.number}: "${chapter.headline}"`];

@@ -161,7 +161,6 @@ export class FakeLlmClient implements LlmClient {
   readonly model: string;
   readonly effort: string;
   readonly calls: StructuredRequest<unknown>[] = [];
-  readonly askCalls: ToolLoopRequest<unknown>[] = [];
   private readonly script: Partial<Record<LlmStage, FakeAnswer[]>>;
   private readonly askScript: FakeAsk[];
   private readonly delayMs: number;
@@ -206,7 +205,6 @@ export class FakeLlmClient implements LlmClient {
 
   async toolLoop<T>(req: ToolLoopRequest<T>): Promise<ToolLoopResult<T>> {
     const asked = req as ToolLoopRequest<unknown>;
-    this.askCalls.push(asked);
     const next = this.askScript.shift();
     if (next instanceof Error)
       throw next instanceof LlmRequestError

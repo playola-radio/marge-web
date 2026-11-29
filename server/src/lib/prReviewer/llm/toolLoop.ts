@@ -38,16 +38,13 @@ export type SendTurn = (messages: LoopMessage[]) => Promise<MessageLike>;
 
 const EPHEMERAL = { type: "ephemeral" } as const;
 
-export const noLookupsLeft = (tool: string): string =>
-  `No lookups left. Answer now by calling ${tool}.`;
-
-export function clipResult(s: string): string {
+function clipResult(s: string): string {
   if (s.length <= RESULT_MAX_CHARS) return s;
   return `${s.slice(0, RESULT_MAX_CHARS)}\n[cut: ${s.length - RESULT_MAX_CHARS} more characters not shown]`;
 }
 
 /** The first user message: one text block per UserBlock, cached ones marked. */
-export function userContent(blocks: readonly UserBlock[]): Block[] {
+function userContent(blocks: readonly UserBlock[]): Block[] {
   return blocks.map((b) => ({
     type: "text",
     text: b.text,
@@ -164,7 +161,10 @@ export async function runToolLoop<T>(
       });
     }
     if (lookups >= maxLookups)
-      results.push({ type: "text", text: noLookupsLeft(answer) });
+      results.push({
+        type: "text",
+        text: `No lookups left. Answer now by calling ${answer}.`,
+      });
     messages.push({ role: "user", content: results });
   }
 }

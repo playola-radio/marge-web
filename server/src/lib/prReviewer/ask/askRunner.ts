@@ -59,7 +59,6 @@ export interface AskClaim {
   runId: string;
   userEmail: string;
   anchor: ThreadAnchor;
-  attempt: number;
   leaseToken: string;
 }
 
@@ -68,7 +67,6 @@ interface ThreadRecord {
   run_id: string;
   user_email: string;
   anchor: ThreadAnchor;
-  attempt: number;
   lease_token: string;
 }
 
@@ -123,7 +121,6 @@ export class AskStore {
       runId: row.run_id,
       userEmail: row.user_email,
       anchor: row.anchor,
-      attempt: row.attempt,
       leaseToken: row.lease_token,
     };
   }
@@ -266,10 +263,8 @@ export interface AskRunnerOptions {
     GitHubSource,
     "installationToken" | "repoSizeKb" | "compareCommits" | "remoteUrl"
   >;
-  concurrency?: number;
   leaseMs?: number;
   pollMs?: number;
-  maxAttempts?: number;
   answerTimeoutMs?: number;
   log?: (message: string) => void;
 }
@@ -279,10 +274,8 @@ export class AskRunner {
   private readonly llm: LlmClient;
   private readonly gitCache: GitCache;
   private readonly github: AskRunnerOptions["github"];
-  private readonly concurrency: number;
   private readonly leaseMs: number;
   private readonly pollMs: number;
-  private readonly maxAttempts: number;
   private readonly answerTimeoutMs: number;
   private readonly log: (message: string) => void;
   private readonly active = new Set<Promise<void>>();
@@ -297,17 +290,10 @@ export class AskRunner {
     this.llm = options.llm;
     this.gitCache = options.gitCache;
     this.github = options.github;
-    this.concurrency = options.concurrency ?? ASK_CONCURRENCY;
     this.leaseMs = options.leaseMs ?? ASK_LEASE_MS;
     this.pollMs = options.pollMs ?? ASK_POLL_MS;
-    this.maxAttempts = options.maxAttempts ?? ASK_MAX_ATTEMPTS;
     this.answerTimeoutMs = options.answerTimeoutMs ?? ANSWER_TIMEOUT_MS;
     this.log = options.log ?? ((m) => console.log(m));
-  }
-
-  /** Answers in flight now. */
-  get answering(): number {
-    return this.active.size;
   }
 
   /** Claims threads into free slots until stopped. */
@@ -318,10 +304,10 @@ export class AskRunner {
     this.loop = (async () => {
       while (!this.stopped) {
         let claimed = false;
-        if (this.active.size < this.concurrency) {
+        if (this.active.size < ASK_CONCURRENCY) {
           try {
-            await this.store.failExhausted(this.maxAttempts);
-            const claim = await this.store.claimNext(this.maxAttempts);
+            await this.store.failExhausted(ASK_MAX_ATTEMPTS);
+            const claim = await this.store.claimNext(ASK_MAX_ATTEMPTS);
             if (claim && this.stopped) {
               // Claimed while stopping: leave it to expire and be reclaimed.
             } else if (claim) {
@@ -452,10 +438,12 @@ export class AskRunner {
       });
       turns = res.turns;
       usage = res.usage;
+      // Plain text counts only when the model ended its turn: text beside a
+      // tool call (or a cut-off reply) is narration, not an answer.
       const body = stripNul(
         res.ok
           ? res.value.answer
-          : res.stopReason !== "max_tokens"
+          : res.stopReason !== "max_tokens" && res.stopReason !== "tool_use"
             ? res.text
             : "",
       ).trim();

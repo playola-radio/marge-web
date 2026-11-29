@@ -1,5 +1,5 @@
 import type { Request, RequestHandler } from "express";
-import { QueryTypes, type Sequelize, type Transaction } from "sequelize";
+import { QueryTypes, Transaction, type Sequelize } from "sequelize";
 import { z } from "zod";
 import type { AppDeps } from "../../app.js";
 import { GitHubError, type GitHubSource } from "../../lib/prReviewer/github.js";
@@ -87,8 +87,13 @@ async function select<T extends object>(
   sequelize: Sequelize,
   sql: string,
   bind: Record<string, unknown>,
+  transaction?: Transaction,
 ): Promise<T[]> {
-  return sequelize.query<T>(sql, { bind, type: QueryTypes.SELECT });
+  return sequelize.query<T>(sql, {
+    bind,
+    transaction,
+    type: QueryTypes.SELECT,
+  });
 }
 
 /** The path's PR, normalized: GitHub names are case-insensitive, so runs are keyed lowercase. */
@@ -452,12 +457,25 @@ function threadJson(t: ThreadRecord, messages: MessageRecord[]) {
 /**
  * The caller's threads matching `where` (over `t`, the thread, and `r`, its
  * run), newest first, as Thread JSON. `chapterNumber` comes from each
- * thread's own run's document.
+ * thread's own run's document. Both reads share one snapshot, so a thread's
+ * status always matches its messages.
  */
 async function loadThreads(
   sequelize: Sequelize,
   where: string,
   bind: Record<string, unknown>,
+) {
+  return sequelize.transaction(
+    { isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ },
+    (transaction) => readThreads(sequelize, where, bind, transaction),
+  );
+}
+
+async function readThreads(
+  sequelize: Sequelize,
+  where: string,
+  bind: Record<string, unknown>,
+  transaction: Transaction,
 ) {
   const threads = await select<ThreadRecord>(
     sequelize,
@@ -472,6 +490,7 @@ async function loadThreads(
       WHERE ${where}
       ORDER BY t.created_at DESC, t.id DESC`,
     bind,
+    transaction,
   );
   if (threads.length === 0) return [];
   const messages = await select<MessageRecord>(
@@ -480,6 +499,7 @@ async function loadThreads(
       WHERE thread_id = ANY($ids::uuid[])
       ORDER BY thread_id, seq`,
     { ids: threads.map((t) => t.id) },
+    transaction,
   );
   const byThread = new Map<string, MessageRecord[]>();
   for (const m of messages)
@@ -652,8 +672,10 @@ export function createThread(deps: AppDeps): RequestHandler {
       res.status(429).json({ error: "too_many_active_questions" });
       return;
     }
+    // Read back before waking the worker, so the reply shows the thread queued.
+    const thread = await loadThread(sequelize, threadId);
     reviewer.wakeAsk();
-    res.status(201).json({ thread: await loadThread(sequelize, threadId) });
+    res.status(201).json({ thread });
   });
 }
 
@@ -748,10 +770,9 @@ export function followUp(deps: AppDeps): RequestHandler {
       res.status(429).json({ error: "too_many_active_questions" });
       return;
     }
+    const thread = await loadThread(sequelize, path.threadId);
     reviewer.wakeAsk();
-    res
-      .status(201)
-      .json({ thread: await loadThread(sequelize, path.threadId) });
+    res.status(201).json({ thread });
   });
 }
 

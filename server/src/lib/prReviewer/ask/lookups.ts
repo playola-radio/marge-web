@@ -44,7 +44,7 @@ export type ReadResult = {
   end: number;
 };
 
-type Entry = { mode: string; type: string; oid: string; path: string };
+type Entry = { type: string; oid: string; path: string };
 
 export interface RepoLookupsOptions {
   git: Git;
@@ -55,10 +55,7 @@ export interface RepoLookupsOptions {
   /** A current installation token, for blob fetches. */
   auth: () => Promise<string>;
   signal?: AbortSignal;
-  maxBytes?: number;
 }
-
-const SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 
 export const unfetchable = (sha: string) =>
   `Commit \`${sha.slice(0, 7)}\` can no longer be fetched from GitHub; answer from the diff and chapters.`;
@@ -96,11 +93,7 @@ export class RepoLookups {
   private gone: string | null = null;
   private shape: Promise<{ partial: boolean; prOnly: boolean }> | null = null;
   private headCount: Promise<number> | null = null;
-  private readonly maxBytes: number;
-
-  constructor(private readonly opts: RepoLookupsOptions) {
-    this.maxBytes = opts.maxBytes ?? LOOKUP_MAX_BYTES;
-  }
+  constructor(private readonly opts: RepoLookupsOptions) {}
 
   /** Unpins the cache directory, if a lookup pinned it. */
   async release(): Promise<void> {
@@ -134,7 +127,7 @@ export class RepoLookups {
     const size = Number(
       (await this.local(["cat-file", "-s", entry.oid])).trim(),
     );
-    if (size > this.maxBytes)
+    if (size > LOOKUP_MAX_BYTES)
       throw new LookupError(
         `${p} at ${ref} is too big to read; use search to find the lines you need`,
       );
@@ -418,10 +411,7 @@ export class RepoLookups {
   }
 
   private sha(ref: Ref): string {
-    const sha = ref === "base" ? this.opts.baseSha : this.opts.headSha;
-    if (!SHA.test(sha))
-      throw new LookupError(`the run's ${ref} commit isn't a commit id`);
-    return sha;
+    return ref === "base" ? this.opts.baseSha : this.opts.headSha;
   }
 
   /** The tree entry at `p`, from the tree alone: nothing is fetched to answer it. */
@@ -440,8 +430,8 @@ export class RepoLookups {
       .filter(Boolean)
       .map((line) => {
         const tab = line.indexOf("\t");
-        const [mode, type, oid] = line.slice(0, tab).split(" ");
-        return { mode, type, oid, path: line.slice(tab + 1) };
+        const [, type, oid] = line.slice(0, tab).split(" ");
+        return { type, oid, path: line.slice(tab + 1) };
       });
   }
 
@@ -453,7 +443,7 @@ export class RepoLookups {
       input,
       signal: this.opts.signal,
       timeoutMs: LOCAL_TIMEOUT_MS,
-      maxBytes: this.maxBytes,
+      maxBytes: LOOKUP_MAX_BYTES,
     });
   }
 }
