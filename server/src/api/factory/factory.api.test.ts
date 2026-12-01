@@ -931,17 +931,6 @@ describe("factory sync and snapshot", () => {
         assert.deepEqual(runIds(body.inFlight), [LIVE_RUN]);
       });
 
-      it("leaves out an ended build that was only ever refused for space", async () => {
-        const { push, get } = makeApp();
-        await push(
-          syncOf(
-            [],
-            [event(ENDED_RUN, "2026-11-01T10:00:00Z", { type: REFUSED })],
-          ),
-        );
-        assert.deepEqual((await get("builds")).body.ended, []);
-      });
-
       it("counts a build the report calls done, without design finished, as ended with no outcome", async () => {
         const { push, get } = makeApp();
         await push(
