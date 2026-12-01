@@ -347,7 +347,7 @@ Checked against `main` @ `4489caa`.
 - [ ] Each History row shows its status, design, repo, pull requests, start and how long it took ("so far" while in flight), as drawn on desktop and phone.
 - [ ] On History, a pill with a ↗ opens that pull request on GitHub in a new tab, and clicking anywhere else on the row opens the build's page.
 - [ ] Pills are green for merged, blue for opened, red for closed and grey for never opened, and a screen reader hears the outcome.
-- [ ] A build whose only events are "build refused for space" is not on History, and its address still opens its page. A build refused partway is on History.
+- [ ] An ended build whose only events are "build refused for space" is not on History, and its address still opens its page. A build refused partway is on History.
 - [ ] With more than 100 ended builds, History lists the newest 100 and says so, still lists every build in flight, and an older build's address still opens its page.
 - [ ] The build page shows the design, status, repo, start and how long it took. While the build is in flight it also shows the factory's reason.
 - [ ] The build page lists each pull request with its outcome and, where a link is stored, "#N on GitHub ↗", which opens it in a new tab.

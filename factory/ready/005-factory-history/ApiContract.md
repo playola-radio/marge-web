@@ -42,7 +42,8 @@ Each entry of `prs`:
 Only reports of kind `pr_report` count, and only their `body.pullRequest.url`. A `pr opened` report is preferred, then
 `pr merged`, then `pr closed`, the newest within each; the first usable address wins. Usable means exactly
 `https://github.com/<owner>/<name>/pull/<n>`, with owner and name made of letters, digits, `.`, `_` and `-` (and not
-`.` or `..`), and `n` a whole number from 1 without leading zeros. `number` is that `n`. Anything else is ignored.
+`.` or `..`), and `n` a whole number from 1 without leading zeros. `number` is that `n`. Anything else is ignored. An event's
+`details` is not read for a link, because the factory sends none (its sync leaves `details` out on purpose).
 
 A build is **in flight** when `live` is not `null`, and **ended** otherwise. With no report stored, every build is ended.
 
