@@ -16,7 +16,6 @@ Unchanged in shape and TTL. It is the latest push's `catalog` and `snapshot`, st
 | `repo`              | `owner/name`           | no   | the user's address, normalised by the server                             |
 | `greptileInstalled` | boolean                | no   | the form's checkbox                                                      |
 | `sentAt`            | UTC time               | no   | the server's clock on create                                             |
-| `answeredAt`        | UTC time               | yes  | the server's clock when the factory's answer arrives                     |
 | `result`            | object                 | yes  | the factory's `onboardResults` entry as sent, less its `id`              |
 
 One JSON array, newest first, at most 20 entries, rewritten with a 7-day TTL on every write; entries with `sentAt`

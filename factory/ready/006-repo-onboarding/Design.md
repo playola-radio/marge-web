@@ -56,7 +56,7 @@ per repo in the factory's order, one column per requirement in the factory's ord
 requirement's title and its kind ("GitHub · you fix" or "In repo · prompt"). A row shows the repo's short name, "GitHub
 ↗", "base develop · checked 3 min ago", one cell per requirement (Met: green check; Missing: sun ×; Not checked yet:
 –), and ends with "N missing", "All met" or "Not checked yet" (decision 22). With more requirements than fit, columns shrink to 64 px, headers wrap to two
-lines, and then the grid scrolls sideways with the repo column pinned (decision 20). On a phone each repo is a card:
+lines, and then the grid scrolls sideways with the repo column pinned (decision 20; not drawn separately: same table layout as Repos — normal with 64 px minimum requirement columns, two-line wrapped headers, and horizontal scroll on the wrapper with the 280 px repo column pinned). On a phone each repo is a card:
 name, "GitHub ↗", "N of M met", a segment bar, a "Missing: …" line, a "Not checked yet: …" line when there is one, and
 "base … · checked …".
 
@@ -130,7 +130,7 @@ develop · checked 5 min ago at 4f2a91c · Updated 12 s ago". Then "Missing · N
 kind, its description and the factory's reason. Then "Met · N of M", then "Not checked yet" when there is any. On
 desktop a right column holds "Steps for you" (one numbered step per missing GitHub requirement, with its link) above
 "Fix prompt" (only the missing in-repo requirements, with "Copy prompt"). On a phone both follow the missing list and
-the prompt shows a preview with "Show the whole prompt" (decision 16).
+the prompt shows a preview with "Show the whole prompt" (decision 16; expanded state not drawn separately: tapping "Show the whole prompt" removes the preview cap and button so the full prompt renders inline, as on desktop).
 
 ### Repo detail — missing in-repo items
 
@@ -153,7 +153,7 @@ access", with its link. The fix prompt covers only the QA section.
 ![Prompt copied desktop](screenshots/repo-detail--prompt-copied-desktop.png)
 ![Prompt copied phone](screenshots/repo-detail--prompt-copied-phone.png)
 
-After "Copy prompt" the button reads "Copied" in green for a few seconds, then goes back.
+After "Copy prompt" the button reads "Copied" in green for a few seconds, then goes back. If the clipboard refuses, the button keeps its normal outline and reads "Couldn't copy" for a few seconds instead (not drawn separately: same layout as the normal button with those words).
 
 ### Repo detail — all met
 

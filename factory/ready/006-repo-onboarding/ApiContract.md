@@ -173,7 +173,7 @@ What it stores, in order:
 
 1. History, as before.
 2. **Then the answers:** each `onboardResults` entry is written onto its request in `factory:onboard_requests`
-   (below) with `answeredAt` set to the server's clock. A late answer (after the 15-minute cut-off) is still written:
+   (below). A late answer (after the 15-minute cut-off) is still written:
    the factory may have added the repo, and the page must say so.
 3. **Then the latest state**, as before. `catalog.requirements` and `snapshot.repos` ride in the same
    `factory:snapshot` row, since design 002 already stores `catalog` and `snapshot` whole.
@@ -214,13 +214,12 @@ Entries whose `sentAt` is more than 7 days old are dropped whenever the row is r
     "repo": "playola-radio/quick-interview-editor",
     "greptileInstalled": false,
     "sentAt": "2026-12-03T16:41:20.000Z",
-    "answeredAt": "2026-12-03T16:42:31.410Z",
     "result": { "outcome": "not_added", "base": "main", "baseSha": "7d41c0e", "checkedAt": "…", "checks": [ … ], "fixPrompt": "…" }
   }
 ]
 ```
 
-`result` and `answeredAt` are `null` until the factory answers. Known limit: a sync and a new request writing the row
+`result` is `null` until the factory answers. Known limit: a sync and a new request writing the row
 in the same moment can lose one of the two writes (a handful of requests a month); a lost answer comes back on the
 factory's next push, and a lost request shows as gone when its page next asks.
 
@@ -305,7 +304,8 @@ Response `201`: the new check, shaped as in `GET /v1/factory/repo-checks/:id`. T
 ## GET /v1/factory/repo-checks/:id
 
 **Repo:** `marge-web` (`server/`). **Status:** new. **Caller:** the check page, once on open and every 5 s while the
-outcome is `checking` and the tab is visible; it stops asking once the outcome is anything else.
+outcome is `checking` or `no_answer` and the tab is visible; it stops asking once there is an answer (`added`,
+`not_added`, or `cannot_open`).
 
 Response `200`:
 
