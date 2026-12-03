@@ -155,7 +155,13 @@ describe("factory sync and snapshot", () => {
     else process.env.JWT_SECRET = prevSecret;
   });
 
-  function makeApp(opts: { token?: string | null; kv?: MemoryKV } = {}) {
+  function makeApp(
+    opts: {
+      token?: string | null;
+      kv?: MemoryKV;
+      history?: MemoryFactoryHistory;
+    } = {},
+  ) {
     const env: Record<string, string> = {
       BASE_URL: "http://localhost",
       KV_BACKEND: "memory",
@@ -164,7 +170,7 @@ describe("factory sync and snapshot", () => {
     const token = opts.token === undefined ? FACTORY_TOKEN : opts.token;
     if (token !== null) env.FACTORY_REPORT_TOKEN = token;
     const kv = opts.kv ?? new MemoryKV();
-    const history = new MemoryFactoryHistory();
+    const history = opts.history ?? new MemoryFactoryHistory();
     const app = buildApp({
       kv,
       config: loadConfig(env as NodeJS.ProcessEnv),
@@ -180,12 +186,16 @@ describe("factory sync and snapshot", () => {
         ? req.set("Content-Type", "application/json").send(body)
         : req.send(body as object);
     };
-    const read = (auth: string | null = `Bearer ${margeToken()}`) => {
-      const req = request(app).get("/v1/factory/snapshot");
+    const get = (
+      path: string,
+      auth: string | null = `Bearer ${margeToken()}`,
+    ) => {
+      const req = request(app).get(`/v1/factory/${path}`);
       if (auth !== null) req.set("Authorization", auth);
       return req;
     };
-    return { history, push, read };
+    const read = (auth?: string | null) => get("snapshot", auth);
+    return { history, push, read, get };
   }
 
   const historyCopy = (history: MemoryFactoryHistory) => ({
@@ -670,6 +680,463 @@ describe("factory sync and snapshot", () => {
       );
       assert.strictEqual(history.events.size, 2);
       assert.strictEqual(history.artifacts.size, 2);
+    });
+  });
+
+  describe("reading builds back", () => {
+    const LIVE_RUN = "98093cbb-16c0-43a9-b026-cc9b1d91c47a";
+    const ENDED_RUN = "5b1f7c52-94c5-4a0e-8d0e-6f2f0a9d7e11";
+    const REFUSED = "build refused for space";
+    const uuid = (n: number) =>
+      `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    const prUrl = (n: number) =>
+      `https://github.com/playola-radio/marge-web/pull/${n}`;
+
+    let lastId: number;
+    beforeEach(() => {
+      lastId = 0;
+    });
+    const event = (runId: string, at: string, over: Json = {}): Json => ({
+      id: uuid(++lastId),
+      runId,
+      at,
+      repo: "playola-radio/marge-web",
+      design: "003-pr-reviewer-read",
+      pr: null,
+      type: "design claimed",
+      ...over,
+    });
+    const status = (runId: string, over: Json = {}): Json => ({
+      ...validSync().snapshot.builds[0],
+      runId,
+      ...over,
+    });
+    /** A push reporting these builds and events, with a report for each event that has a `url`. */
+    const syncOf = (builds: Json[], events: Json[]): Json => {
+      const body = validSync();
+      body.snapshot.builds = builds;
+      body.artifacts = [];
+      body.events = events.map(({ url, ...rest }) => {
+        if (!url) return rest;
+        const id = uuid(1000 + ++lastId);
+        body.artifacts.push({
+          id,
+          kind: "pr_report",
+          at: rest.at,
+          body: { pullRequest: { url } },
+        });
+        return { ...rest, artifactId: id };
+      });
+      return body;
+    };
+    /** One build in flight and one ended, the same shapes as the contract's examples. */
+    const liveAndEnded = () =>
+      syncOf(
+        [status(LIVE_RUN)],
+        [
+          event(LIVE_RUN, "2026-11-27T16:15:00Z", {
+            repo: "playola-radio/playola",
+            design: "014-recorded-shows",
+          }),
+          event(LIVE_RUN, "2026-11-28T01:55:12.301Z", {
+            repo: "playola-radio/playola",
+            design: "014-recorded-shows",
+            pr: 1,
+            type: "pr opened",
+            url: "https://github.com/playola-radio/playola/pull/1172",
+          }),
+          event(ENDED_RUN, "2026-11-23T18:32:00Z"),
+          event(ENDED_RUN, "2026-11-23T19:00:00Z", {
+            pr: 1,
+            type: "pr merged",
+          }),
+          event(ENDED_RUN, "2026-11-23T20:00:00Z", {
+            pr: 2,
+            type: "pr merged",
+            url: prUrl(25),
+          }),
+          event(ENDED_RUN, "2026-11-24T17:20:05.120Z", {
+            pr: 3,
+            type: "pr started",
+          }),
+          event(ENDED_RUN, "2026-11-24T17:20:05.120Z", {
+            type: "design abandoned",
+          }),
+        ],
+      );
+    const endedBuilds = (count: number) =>
+      Array.from({ length: count }, (_, i) =>
+        event(
+          uuid(10_000 + i),
+          new Date(Date.UTC(2026, 9, 1) + i * 60_000).toISOString(),
+        ),
+      );
+    const runIds = (builds: Json[]) => builds.map((b) => b.runId);
+
+    for (const path of ["builds", `builds/${LIVE_RUN}`]) {
+      it(`refuses GET ${path} with no token, and with the factory token`, async () => {
+        const { push, get } = makeApp();
+        await push(liveAndEnded());
+        for (const auth of [null, `Bearer ${FACTORY_TOKEN}`]) {
+          const res = await get(path, auth);
+          assert.strictEqual(res.status, 401);
+          assert.deepEqual(res.body, { error: "unauthorized" });
+        }
+      });
+
+      it(`answers 500 to GET ${path} when the history store throws`, async () => {
+        const history = new MemoryFactoryHistory();
+        history.listRunEvents = history.getRunEvents = async () => {
+          throw new Error("database unreachable");
+        };
+        const { get } = makeApp({ history });
+        const res = await get(path);
+        assert.strictEqual(res.status, 500);
+        assert.deepEqual(res.body, { error: "internal_error" });
+      });
+    }
+
+    describe("GET /v1/factory/builds", () => {
+      it("answers empty lists on a new marge", async () => {
+        const { get } = makeApp();
+        const before = Date.now();
+        const res = await get("builds");
+        assert.strictEqual(res.status, 200);
+        const { serverNow, ...rest } = res.body;
+        assert.deepEqual(rest, {
+          inFlight: [],
+          ended: [],
+          truncated: false,
+          snapshotReceivedAt: null,
+        });
+        assert.strictEqual(serverNow, new Date(serverNow).toISOString());
+        assert.isAtLeast(Date.parse(serverNow), before);
+      });
+
+      it("answers one build in flight and one ended, with no searchUrl and no reason", async () => {
+        const { push, read, get } = makeApp();
+        assert.strictEqual((await push(liveAndEnded())).status, 204);
+        const { receivedAt } = (await read()).body;
+        const res = await get("builds");
+        assert.strictEqual(res.status, 200);
+        const { serverNow, ...rest } = res.body;
+        assert.isAtLeast(Date.parse(serverNow), Date.parse(receivedAt));
+        assert.deepEqual(rest, {
+          inFlight: [
+            {
+              runId: LIVE_RUN,
+              repo: "playola-radio/playola",
+              title: "014 Recorded shows",
+              outcome: null,
+              live: { label: "Needs you", role: "attention" },
+              startedAt: "2026-11-27T16:15:00.000Z",
+              lastEventAt: "2026-11-28T01:55:12.301Z",
+              prs: [
+                {
+                  position: 1,
+                  outcome: "opened",
+                  pullRequest: {
+                    number: 1172,
+                    url: "https://github.com/playola-radio/playola/pull/1172",
+                  },
+                },
+              ],
+            },
+          ],
+          ended: [
+            {
+              runId: ENDED_RUN,
+              repo: "playola-radio/marge-web",
+              title: "003 Pr reviewer read",
+              outcome: "abandoned",
+              live: null,
+              startedAt: "2026-11-23T18:32:00.000Z",
+              lastEventAt: "2026-11-24T17:20:05.120Z",
+              prs: [
+                { position: 1, outcome: "merged", pullRequest: null },
+                {
+                  position: 2,
+                  outcome: "merged",
+                  pullRequest: { number: 25, url: prUrl(25) },
+                },
+                { position: 3, outcome: "not_opened", pullRequest: null },
+              ],
+            },
+          ],
+          truncated: false,
+          snapshotReceivedAt: receivedAt,
+        });
+      });
+
+      it("orders builds in flight by the report, whatever order their events came in", async () => {
+        const { push, get } = makeApp();
+        const [running, newer, older, unseen] = [1, 2, 3, 4].map((n) =>
+          uuid(20_000 + n),
+        );
+        await push(
+          syncOf(
+            [
+              status(running, { status: "running" }),
+              status(newer, { lastEventAt: "2026-11-21T18:00:00Z" }),
+              status(older, { lastEventAt: "2026-11-21T17:00:00Z" }),
+              status(unseen),
+            ],
+            [
+              event(running, "2026-11-01T10:00:00Z"),
+              event(newer, "2026-11-02T10:00:00Z"),
+              event(older, "2026-11-03T10:00:00Z"),
+            ],
+          ),
+        );
+        const { inFlight } = (await get("builds")).body;
+        assert.deepEqual(runIds(inFlight), [older, newer, running]);
+      });
+
+      it("orders ended builds by newest start, then by runId, highest first", async () => {
+        const { push, get } = makeApp();
+        const at = "2026-11-01T10:00:00Z";
+        await push(
+          syncOf(
+            [],
+            [
+              event(uuid(1), "2026-11-02T10:00:00Z"),
+              event(uuid(2), at),
+              event(uuid(3), at),
+              event(uuid(2), "2026-11-20T10:00:00Z"),
+            ],
+          ),
+        );
+        const { ended } = (await get("builds")).body;
+        assert.deepEqual(runIds(ended), [1, 3, 2].map(uuid));
+      });
+
+      it("sends the newest 100 of 101 ended builds, and says so, without counting those in flight", async () => {
+        const { push, get } = makeApp();
+        const ended = endedBuilds(101);
+        const oldest = event(LIVE_RUN, "2026-01-01T10:00:00Z");
+        await push(syncOf([status(LIVE_RUN)], [oldest, ...ended]));
+        const { body } = await get("builds");
+        assert.deepEqual(runIds(body.ended), runIds(ended.slice(1)).reverse());
+        assert.isTrue(body.truncated);
+        assert.deepEqual(runIds(body.inFlight), [LIVE_RUN]);
+      });
+
+      it("sends all of exactly 100 ended builds, beside one in flight", async () => {
+        const { push, get } = makeApp();
+        const inFlight = event(LIVE_RUN, "2026-11-30T10:00:00Z");
+        await push(syncOf([status(LIVE_RUN)], [inFlight, ...endedBuilds(100)]));
+        const { body } = await get("builds");
+        assert.lengthOf(body.ended, 100);
+        assert.isFalse(body.truncated);
+        assert.deepEqual(runIds(body.inFlight), [LIVE_RUN]);
+      });
+
+      it("counts a build the report calls done, without design finished, as ended with no outcome", async () => {
+        const { push, get } = makeApp();
+        await push(
+          syncOf(
+            [status(ENDED_RUN, { status: "done" })],
+            [event(ENDED_RUN, "2026-11-01T10:00:00Z")],
+          ),
+        );
+        const { inFlight, ended } = (await get("builds")).body;
+        assert.deepEqual(inFlight, []);
+        assert.lengthOf(ended, 1);
+        assert.deepInclude(ended[0], {
+          runId: ENDED_RUN,
+          outcome: null,
+          live: null,
+        });
+      });
+
+      it("counts a finished build still in the report as ended", async () => {
+        const { push, get } = makeApp();
+        await push(
+          syncOf(
+            [status(ENDED_RUN)],
+            [
+              event(ENDED_RUN, "2026-11-01T10:00:00Z"),
+              event(ENDED_RUN, "2026-11-01T11:00:00Z", {
+                type: "design finished",
+              }),
+            ],
+          ),
+        );
+        const { inFlight, ended } = (await get("builds")).body;
+        assert.deepEqual(inFlight, []);
+        assert.lengthOf(ended, 1);
+        assert.deepInclude(ended[0], { outcome: "finished", live: null });
+      });
+    });
+
+    describe("GET /v1/factory/builds/:runId", () => {
+      for (const runId of ["nope", ENDED_RUN.toUpperCase()]) {
+        it(`answers 400 to ${runId}, before reading anything`, async () => {
+          const kv = new MemoryKV();
+          const history = new MemoryFactoryHistory();
+          let reads = 0;
+          kv.get = async () => {
+            reads += 1;
+            return null;
+          };
+          history.getRunEvents = async () => {
+            reads += 1;
+            return [];
+          };
+          const { get } = makeApp({ kv, history });
+          const res = await get(`builds/${runId}`);
+          assert.strictEqual(res.status, 400);
+          assert.deepEqual(res.body, { error: "invalid_run_id" });
+          assert.strictEqual(reads, 0);
+        });
+      }
+
+      it("answers 404 to an unknown run, and to one only the report has", async () => {
+        const { push, get } = makeApp();
+        const reportOnly = uuid(1);
+        await push(
+          syncOf(
+            [status(reportOnly)],
+            [event(ENDED_RUN, "2026-11-01T10:00:00Z")],
+          ),
+        );
+        for (const runId of [reportOnly, uuid(2)]) {
+          const res = await get(`builds/${runId}`);
+          assert.strictEqual(res.status, 404);
+          assert.deepEqual(res.body, { error: "not_found" });
+        }
+      });
+
+      it("answers a build in flight, with the report's reason", async () => {
+        const { push, read, get } = makeApp();
+        const sent = liveAndEnded();
+        await push(sent);
+        const { receivedAt } = (await read()).body;
+        const res = await get(`builds/${LIVE_RUN}`);
+        assert.strictEqual(res.status, 200);
+        const { serverNow, ...rest } = res.body;
+        assert.isAtLeast(Date.parse(serverNow), Date.parse(receivedAt));
+        assert.deepEqual(rest, {
+          build: {
+            runId: LIVE_RUN,
+            repo: "playola-radio/playola",
+            title: "014 Recorded shows",
+            outcome: null,
+            live: {
+              label: "Needs you",
+              role: "attention",
+              reason: "Reviews answered. Ready for you to merge.",
+            },
+            startedAt: "2026-11-27T16:15:00.000Z",
+            lastEventAt: "2026-11-28T01:55:12.301Z",
+            prs: [
+              {
+                position: 1,
+                outcome: "opened",
+                pullRequest: {
+                  number: 1172,
+                  url: "https://github.com/playola-radio/playola/pull/1172",
+                },
+                searchUrl: null,
+              },
+            ],
+          },
+          events: [
+            {
+              id: sent.events[1].id,
+              at: "2026-11-28T01:55:12.301Z",
+              pr: 1,
+              type: "pr opened",
+            },
+            {
+              id: sent.events[0].id,
+              at: "2026-11-27T16:15:00.000Z",
+              pr: null,
+              type: "design claimed",
+            },
+          ],
+          snapshotReceivedAt: receivedAt,
+        });
+      });
+
+      it("answers an ended build, its events newest first and one time's in reverse build order", async () => {
+        const { push, read, get } = makeApp();
+        const sent = liveAndEnded();
+        await push(sent);
+        const { receivedAt } = (await read()).body;
+        const res = await get(`builds/${ENDED_RUN}`);
+        assert.strictEqual(res.status, 200);
+        const { serverNow, ...rest } = res.body;
+        assert.isAtLeast(Date.parse(serverNow), Date.parse(receivedAt));
+        const [claimed, merged1, merged2, started3, abandoned] =
+          sent.events.slice(2);
+        assert.deepEqual(rest, {
+          build: {
+            runId: ENDED_RUN,
+            repo: "playola-radio/marge-web",
+            title: "003 Pr reviewer read",
+            outcome: "abandoned",
+            live: null,
+            startedAt: "2026-11-23T18:32:00.000Z",
+            lastEventAt: "2026-11-24T17:20:05.120Z",
+            prs: [
+              {
+                position: 1,
+                outcome: "merged",
+                pullRequest: null,
+                searchUrl:
+                  "https://github.com/playola-radio/marge-web/pulls?q=is%3Apr+head%3Afactory%2F003-pr-reviewer-read%2Fpr-1",
+              },
+              {
+                position: 2,
+                outcome: "merged",
+                pullRequest: { number: 25, url: prUrl(25) },
+                searchUrl: null,
+              },
+              {
+                position: 3,
+                outcome: "not_opened",
+                pullRequest: null,
+                searchUrl: null,
+              },
+            ],
+          },
+          events: [abandoned, started3, merged2, merged1, claimed].map(
+            ({ id, at, pr, type }: Json) => ({
+              id,
+              at: new Date(at).toISOString(),
+              pr,
+              type,
+            }),
+          ),
+          snapshotReceivedAt: receivedAt,
+        });
+      });
+
+      it("answers a build that was only ever refused for space, with no report stored", async () => {
+        const { history, get } = makeApp();
+        await history.record(
+          [],
+          [
+            {
+              id: uuid(1),
+              runId: ENDED_RUN,
+              at: "2026-11-01T10:00:00.000Z",
+              repo: "playola-radio/marge-web",
+              design: "003-pr-reviewer-read",
+              pr: null,
+              type: REFUSED,
+              details: {},
+              artifactId: null,
+            },
+          ],
+        );
+        const { status: code, body } = await get(`builds/${ENDED_RUN}`);
+        assert.strictEqual(code, 200);
+        assert.deepInclude(body.build, { outcome: null, live: null, prs: [] });
+        assert.lengthOf(body.events, 1);
+        assert.isNull(body.snapshotReceivedAt);
+      });
     });
   });
 });

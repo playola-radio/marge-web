@@ -3,6 +3,8 @@ import type { AppDeps } from "../../app.js";
 import { authenticate } from "../middleware/security.js";
 import {
   bodyErrors,
+  getBuild,
+  listBuilds,
   requireFactoryToken,
   snapshot,
   sync,
@@ -23,5 +25,7 @@ export function factorySyncRouter(deps: AppDeps): Router {
 export function factoryRouter(deps: AppDeps): Router {
   const router = Router();
   router.get("/snapshot", authenticate, snapshot(deps));
+  router.get("/builds", authenticate, listBuilds(deps));
+  router.get("/builds/:runId", authenticate, getBuild(deps));
   return router;
 }
