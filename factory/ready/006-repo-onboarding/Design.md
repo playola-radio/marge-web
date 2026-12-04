@@ -343,8 +343,9 @@ first." with "Fix the address". No "Open on GitHub", since the address may be wr
 ![No answer phone](screenshots/check-result--no-answer-phone.png)
 
 15 minutes after sending with no answer: "No answer from the factory machine" / "It didn't report within 15 minutes of
-you sending this, so the check stopped. Nothing was added." with "Send again". An answer that arrives later still
-replaces this (decision 21).
+you sending this, so the check stopped. Nothing has been added yet; this page updates if it answers later." with "Send
+again". An answer that arrives later still replaces this (decision 21), since the page keeps asking while there is no
+answer.
 
 ### Check result — gone
 

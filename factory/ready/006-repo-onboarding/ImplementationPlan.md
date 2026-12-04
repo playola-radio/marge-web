@@ -209,4 +209,4 @@ A signed-in user adds a repo from Repos, watches its check until the factory ans
 - 18. The form lists the last 20 checks from the past 7 days, each opening its page; an older check's address shows "This check is gone".
 - 20. The Add form and a check's page do the same: the banner on a waiting check, "Not connected yet" on the form, loading and couldn't-load with a working "Try again", and sign-in and back when signed out or the session has expired.
 
-<!-- factory: finished plan for design fd970ed339738e73d1d077120faa0422c657836032259fa01972be271d148471, plan dc9c593bbff55e379acbd547657eedc79e1c160096766fc699dcf623a40b782c. Any edit to this file or the design undoes it; run "factory finalize" again. -->
+<!-- factory: finished plan for design a02704e164b5f24d79ee4a9def54f5ebf3ba443c580005d07343459293c6a5e8, plan bfbe5e92dacdedfdd8ccdee4311a3dc848742d333cb53163ce0d37834c064d19. Any edit to this file or the design undoes it; run "factory finalize" again. -->

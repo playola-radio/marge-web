@@ -198103,7 +198103,7 @@
                               "fill": "$muted",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "It didn't report within 15 minutes of you sending this, so the check stopped. Nothing was added.",
+                              "content": "It didn't report within 15 minutes of you sending this, so the check stopped. Nothing has been added yet; this page updates if it answers later.",
                               "fontFamily": "$font-body",
                               "fontSize": 14,
                               "fontWeight": "normal"
@@ -198424,7 +198424,7 @@
                               "fill": "$muted",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "It didn't report within 15 minutes of you sending this, so the check stopped. Nothing was added.",
+                              "content": "It didn't report within 15 minutes of you sending this, so the check stopped. Nothing has been added yet; this page updates if it answers later.",
                               "fontFamily": "$font-body",
                               "fontSize": 14,
                               "fontWeight": "normal"
