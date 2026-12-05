@@ -139,7 +139,7 @@ function Loaded({
   receivedAt: string;
   serverNow: string;
 }) {
-  const outOfDate = isOutOfDate({ catalog, snapshot, receivedAt, serverNow });
+  const outOfDate = isOutOfDate({ receivedAt, serverNow });
   const silence = formatAge(ageMs(serverNow, receivedAt));
   const sorted = sortBuilds(catalog, snapshot.builds);
   const flying = inFlight(catalog, snapshot.builds);
