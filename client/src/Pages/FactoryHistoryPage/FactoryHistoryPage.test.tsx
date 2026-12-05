@@ -9,6 +9,7 @@ import {
   MIN,
   buildsResponse,
   receivedAgo,
+  readAbandoned,
   recordedShows,
 } from "../../test/factoryHistoryFixtures";
 import type { BuildsResponse } from "../../Services/FactoryService";
@@ -117,6 +118,19 @@ describe("links", () => {
         name: "004 Pr reviewer ask threads",
       }),
     ).toHaveAttribute("href", `/factory/builds/${ASK_THREADS}`);
+  });
+
+  test("clicking a title opens the build page", async () => {
+    await renderLoaded();
+    get.mockReturnValue(new Promise(() => {}));
+    fireEvent.click(
+      within(rowOf("003 Pr reviewer read")).getByRole("link", {
+        name: "003 Pr reviewer read",
+      }),
+    );
+    expect(window.location.pathname).toBe(
+      `/factory/builds/${readAbandoned().runId}`,
+    );
   });
 
   test("a linked pill opens GitHub in a new tab, with its outcome in its name", async () => {

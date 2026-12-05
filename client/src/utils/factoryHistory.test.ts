@@ -7,6 +7,7 @@ import {
   formatTime,
   formatTook,
   groupByDay,
+  pillClass,
 } from "./factoryHistory";
 
 // Some ICU versions put a narrow no-break space (U+202F) before AM/PM.
@@ -118,4 +119,11 @@ describe("groupByDay", () => {
   test("no events, no groups", () => {
     expect(groupByDay([])).toEqual([]);
   });
+});
+
+test("pillClass names each outcome", () => {
+  expect(pillClass({ outcome: "merged" })).toBe("pill pill--merged");
+  expect(pillClass({ outcome: "closed" })).toBe("pill pill--closed");
+  expect(pillClass({ outcome: "opened" })).toBe("pill pill--opened");
+  expect(pillClass({ outcome: "not_opened" })).toBe("pill pill--not-opened");
 });

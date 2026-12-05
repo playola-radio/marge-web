@@ -71,3 +71,8 @@ export const PR_OUTCOME_LABELS: Record<PullRequestOutcome, string> = {
   opened: "Opened",
   not_opened: "Not opened",
 };
+
+/** The pill's classes for a pull request's outcome: `pill pill--not-opened`. */
+export function pillClass(pr: { outcome: PullRequestOutcome }): string {
+  return `pill pill--${pr.outcome.replace("_", "-")}`;
+}

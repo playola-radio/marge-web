@@ -7,13 +7,10 @@ import { repoName } from "../../utils/factoryOverview";
 import {
   PR_OUTCOME_LABELS,
   formatStarted,
+  pillClass,
   formatTook,
 } from "../../utils/factoryHistory";
 import BuildChip from "../BuildChip/BuildChip";
-
-function pillClass(pr: Pick<BuildPullRequest, "outcome">): string {
-  return `pill pill--${pr.outcome.replace("_", "-")}`;
-}
 
 function PrPill({ pr }: { pr: BuildPullRequest }) {
   const outcome = PR_OUTCOME_LABELS[pr.outcome].toLowerCase();
