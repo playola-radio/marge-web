@@ -10,7 +10,7 @@ import {
 } from "./factoryHistory";
 
 // Some ICU versions put a narrow no-break space (U+202F) before AM/PM.
-const plain = (text: string) => text.replace(/ /g, " ");
+const plain = (text: string) => text.replace(/\u202f/g, " ");
 
 test("the tests run in UTC", () => {
   expect(new Date("2026-11-29T14:24:00.000Z").getTimezoneOffset()).toBe(0);
