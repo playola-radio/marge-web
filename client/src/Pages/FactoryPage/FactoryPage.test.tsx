@@ -413,7 +413,9 @@ describe("normal", () => {
     const row = all[all.length - 1];
     expect(row).toHaveAccessibleName("009 Station analytics");
     expect(within(row).getByText("Done")).toBeInTheDocument();
-    expect(within(row).queryByRole("link")).not.toBeInTheDocument();
+    expect(
+      within(row).queryByRole("link", { name: /Open PR/ }),
+    ).not.toBeInTheDocument();
     expect(row.querySelector("[aria-current]")).toBeNull();
     for (const segment of within(row).getAllByRole("listitem")) {
       expect(segment).toHaveClass("stage--done");
@@ -659,4 +661,70 @@ test("a 401 clears the session and returns to the landing page", async () => {
   expect(localStorage.length).toBe(0);
   expect(window.location.pathname).toBe("/");
   expect(window.location.search).toContain("redirectTo=%2Ffactory");
+});
+
+describe("ways out", () => {
+  const historyLink = () => screen.getByRole("link", { name: "History" });
+
+  test.each([
+    ["loaded", () => response()],
+    ["nothing in flight", () => response({ builds: [] })],
+    ["not connected", notConnected],
+  ])("the History link opens /factory/history when %s", async (_l, data) => {
+    await renderLoaded(data());
+    expect(historyLink()).toHaveAttribute("href", "/factory/history");
+    const title = screen.getByRole("heading", {
+      level: 1,
+      name: "Software Factory",
+    });
+    expect(title.parentElement).toContainElement(historyLink());
+  });
+
+  test("the History link is there while loading and when loading fails", async () => {
+    get.mockReturnValueOnce(new Promise(() => {}));
+    const { unmount } = renderApp("/factory");
+    expect(historyLink()).toHaveAttribute("href", "/factory/history");
+    unmount();
+
+    get.mockRejectedValueOnce(networkError());
+    renderApp("/factory");
+    await screen.findByText("Couldn't load the factory");
+    expect(historyLink()).toHaveAttribute("href", "/factory/history");
+  });
+
+  test("every row's title links to its build page, Done ones included", async () => {
+    await renderLoaded();
+    for (const build of [
+      needsYou(),
+      stopped(),
+      noProgress(),
+      running(),
+      done(),
+    ]) {
+      const title = `${build.designNumber} ${build.designName}`;
+      expect(
+        within(rowOf(title)).getByRole("link", { name: title }),
+      ).toHaveAttribute("href", `/factory/builds/${build.runId}`);
+    }
+  });
+
+  test("Open PR still opens the reviewer and is not inside the row's link", async () => {
+    await renderLoaded();
+    const row = rowOf("014 Recorded shows");
+    const open = within(row).getByRole("link", { name: "Open PR #812" });
+    const title = within(row).getByRole("link", {
+      name: "014 Recorded shows",
+    });
+    expect(open).toHaveAttribute(
+      "href",
+      "/pr-reviewer/playola-radio/playola/pulls/812",
+    );
+    expect(title).not.toContainElement(open);
+    expect(open).not.toContainElement(title);
+  });
+
+  test('"Done 22" is not a link', async () => {
+    await renderLoaded();
+    expect(screen.getByText("Done 22").closest("a")).toBeNull();
+  });
 });

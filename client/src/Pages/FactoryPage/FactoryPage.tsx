@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import FactoryHeader from "../../Components/FactoryHeader/FactoryHeader";
 import FactoryOverview from "../../Components/FactoryOverview/FactoryOverview";
 import { useFactorySnapshot } from "../../hooks/useFactorySnapshot";
@@ -7,7 +8,12 @@ export default function FactoryPage() {
     <div className="factory">
       <FactoryHeader />
       <main className="factory__body">
-        <h1 className="wordmark factory__heading">Software Factory</h1>
+        <div className="factory__title">
+          <h1 className="wordmark factory__heading">Software Factory</h1>
+          <Link className="factory__history-link" to="/factory/history">
+            History
+          </Link>
+        </div>
         <FactoryOverview {...useFactorySnapshot()} />
       </main>
     </div>

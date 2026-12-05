@@ -68,7 +68,14 @@ export default function BuildRow({
         </span>
       </div>
       <div className="build-row__design">
-        <span className="build-row__title">{title}</span>
+        <span className="build-row__title">
+          <Link
+            className="build-row__link"
+            to={`/factory/builds/${build.runId}`}
+          >
+            {title}
+          </Link>
+        </span>
         <span className="build-row__meta desktop-only">
           {`${repoName(build.repo)} · ${prText}`}
         </span>

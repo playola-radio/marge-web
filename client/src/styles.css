@@ -400,6 +400,23 @@ button {
   letter-spacing: -1px;
 }
 
+.factory__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 20px;
+}
+
+.factory__history-link {
+  color: var(--sky);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.factory__history-link:hover {
+  text-decoration: underline;
+}
+
 .empty-panel {
   display: flex;
   flex: 1;
@@ -462,7 +479,7 @@ button {
   --role-text: var(--text-muted);
 }
 
-.factory__body:has(.overview__summary) .factory__heading {
+.factory__body:has(.overview__summary) .factory__title {
   margin-bottom: -20px;
 }
 
@@ -632,6 +649,7 @@ button {
 }
 
 .build-row {
+  position: relative;
   min-height: 80px;
   padding: 14px 20px 14px 24px;
   border: 1px solid rgba(255, 255, 255, 0.06);
@@ -703,6 +721,44 @@ button {
   font-size: 16px;
   font-weight: 700;
   overflow-wrap: anywhere;
+}
+
+/* The title's link covers the whole row; "Open PR" and pull request pills sit
+   above it, so a row never nests one link inside another. */
+.build-row__link::after,
+.history-row__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.build-row__link:focus-visible,
+.history-row__link:focus-visible {
+  outline: none;
+}
+
+.build-row__link:focus-visible::after,
+.history-row__link:focus-visible::after {
+  outline: 2px solid var(--sky);
+  outline-offset: 2px;
+}
+
+.build-row:hover,
+.build-row:has(.build-row__link:focus-visible) {
+  background: color-mix(in srgb, #fff 4%, var(--surface));
+}
+
+.build-row--edge:hover,
+.build-row--edge:has(.build-row__link:focus-visible) {
+  background: color-mix(in srgb, var(--role) 16%, var(--surface));
+}
+
+.build-row:hover .build-row__link,
+.build-row:has(.build-row__link:focus-visible) .build-row__link {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .build-row__meta {
@@ -786,6 +842,8 @@ button {
 }
 
 .build-row__action {
+  position: relative;
+  z-index: 2;
   grid-area: action;
   justify-self: end;
 }
@@ -1034,7 +1092,7 @@ button {
     position: relative;
   }
 
-  .factory__body:has(.overview__summary) .factory__heading {
+  .factory__body:has(.overview__summary) .factory__title {
     margin-bottom: -12px;
   }
 
@@ -1053,7 +1111,11 @@ button {
     position: absolute;
     top: 30px;
     right: 20px;
+    max-width: calc(100% - 288px);
     font-size: 14px;
+    line-height: 16px;
+    text-align: right;
+    white-space: normal;
   }
 
   .count-line {
@@ -1160,5 +1222,17 @@ button {
 
   .empty-panel__text {
     max-width: none;
+  }
+}
+
+/* Narrow phone: the Updated time joins the count line's row so it never
+   overlaps the heading's History link. */
+
+@media (max-width: 380px) {
+  .overview__updated {
+    position: static;
+    flex-shrink: 0;
+    max-width: none;
+    white-space: nowrap;
   }
 }
