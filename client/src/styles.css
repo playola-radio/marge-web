@@ -1416,6 +1416,7 @@ button {
 .pill {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   padding: 2px 7px;
   border: 1px solid var(--pill-border);
   border-radius: 6px;
@@ -1540,6 +1541,10 @@ button {
 @media (max-width: 768px) {
   .factory__crumbs--trail .factory__phone-back {
     display: inline-flex;
+  }
+
+  .history-list__head {
+    display: none;
   }
 
   .factory__body--history {
