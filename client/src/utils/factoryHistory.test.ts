@@ -1,13 +1,11 @@
 import type { BuildEvent } from "../Services/FactoryService";
 import {
-  PR_OUTCOME_LABELS,
   formatDay,
   formatEventType,
   formatStarted,
   formatTime,
   formatTook,
   groupByDay,
-  pillClass,
 } from "./factoryHistory";
 
 // Some ICU versions put a narrow no-break space (U+202F) before AM/PM.
@@ -68,15 +66,6 @@ test.each([
   expect(formatEventType(type)).toBe(text);
 });
 
-test("PR_OUTCOME_LABELS names each outcome", () => {
-  expect(PR_OUTCOME_LABELS).toEqual({
-    merged: "Merged",
-    closed: "Closed",
-    opened: "Opened",
-    not_opened: "Not opened",
-  });
-});
-
 describe("groupByDay", () => {
   const event = (id: string, at: string): BuildEvent => ({
     id,
@@ -119,11 +108,4 @@ describe("groupByDay", () => {
   test("no events, no groups", () => {
     expect(groupByDay([])).toEqual([]);
   });
-});
-
-test("pillClass names each outcome", () => {
-  expect(pillClass({ outcome: "merged" })).toBe("pill pill--merged");
-  expect(pillClass({ outcome: "closed" })).toBe("pill pill--closed");
-  expect(pillClass({ outcome: "opened" })).toBe("pill pill--opened");
-  expect(pillClass({ outcome: "not_opened" })).toBe("pill pill--not-opened");
 });

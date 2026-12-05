@@ -37,8 +37,6 @@ It starts Postgres, rebuilds the `marge_demo` database (from production or sampl
 website from the checked-out code, runs migrations, resets the PR reviewer's canned pull requests, waits until
 everything answers, then prints the URLs. It fails loudly if the PR reviewer or its questions are off (their
 endpoints answer 503): it checks both `GET …/pulls/42/runs/latest` and `GET …/pulls/42/threads` before it reports ready.
-It also checks that the factory's history reads answer: `GET /v1/factory/builds` and, with sample data, one sample
-build's `GET /v1/factory/builds/<run>`.
 First run takes about a minute (image builds); a re-run takes a few seconds. It is safe to re-run at any time;
 each run starts the database over.
 

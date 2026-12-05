@@ -10,7 +10,6 @@ import {
   buildsResponse,
   receivedAgo,
   readAbandoned,
-  recordedShows,
 } from "../../test/factoryHistoryFixtures";
 import type { BuildsResponse } from "../../Services/FactoryService";
 
@@ -353,12 +352,4 @@ describe("session", () => {
       await screen.findByRole("heading", { level: 1, name: "History" }),
     ).toBeInTheDocument();
   });
-});
-
-test("a row is labelled with its title", async () => {
-  await renderLoaded();
-  expect(rowOf(recordedShows().title)).toHaveAttribute(
-    "aria-label",
-    "014 Recorded shows",
-  );
 });

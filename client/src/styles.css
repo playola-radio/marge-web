@@ -656,6 +656,15 @@ button {
   cursor: pointer;
 }
 
+.overview__retry--quiet {
+  padding: 7px 14px;
+  border: 1px solid #ffffff26;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cream);
+  font-size: 13px;
+}
+
 .build-list__head,
 .build-row {
   display: grid;
@@ -1565,10 +1574,6 @@ button {
     border-radius: 10px;
   }
 
-  .history-row__link {
-    font-size: 15px;
-  }
-
   .history-row__repo.mobile-only {
     font-size: 13px;
   }
@@ -1620,6 +1625,7 @@ button {
   font-size: 32px;
   font-weight: 700;
   letter-spacing: -1px;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 
@@ -1882,7 +1888,6 @@ button {
   }
 
   .build-pr {
-    grid-template-columns: 53px auto minmax(0, 1fr);
     padding: 12px 14px;
   }
 

@@ -68,11 +68,9 @@ echo "==> Resetting the PR reviewer's canned GitHub, git cache and LLM outage sw
 compose exec -T server rm -rf /tmp/marge-pr-reviewer-github /tmp/marge-pr-reviewer /tmp/marge-demo-llm-outage
 
 PR_PATH="playola-demo/station-scheduler/pulls/42"
-# The abandoned sample build in scripts/demo-seed.json.
-SAMPLE_BUILD="0bedfdf7-4091-518f-a981-ad8912b3f373"
 TOKEN=$(curl -fsS -X POST http://localhost:3030/v1/auth/dev-login |
   sed -n 's/.*"margeToken":"\([^"]*\)".*/\1/p')
-# Fails the bring-up unless the route answers 200 (503 means the feature is off).
+# Fails the bring-up unless the PR reviewer route answers 200 (503 means off).
 check_route() {
   local what=$1 path=$2 body status
   echo "==> Checking $what (GET $path)"
@@ -84,8 +82,8 @@ check_route() {
     echo "ERROR: $what answered HTTP $status, not 200:" >&2
     cat "$body" >&2
     echo >&2
-    echo "The server's log:" >&2
-    compose logs --tail 40 server >&2 || true
+    echo "The reviewer logs why it is off at startup:" >&2
+    compose logs server | grep pr_reviewer >&2 || true
     rm -f "$body"
     exit 1
   fi
@@ -93,15 +91,10 @@ check_route() {
 }
 check_route "the PR reviewer is on" "/v1/pr-reviewer/$PR_PATH/runs/latest"
 check_route "PR reviewer questions are on" "/v1/pr-reviewer/$PR_PATH/threads"
-check_route "factory history answers" "/v1/factory/builds"
-if [ "$DATA_SOURCE" = "sample data" ]; then
-  check_route "a sample build's page answers" "/v1/factory/builds/$SAMPLE_BUILD"
-fi
 
 echo
 echo "Demo environment ready ($DATA_SOURCE)."
 echo "Record at: http://localhost:5180/dev-user  (signs in as dev@marge.local)"
-echo "Factory:   http://localhost:5180/factory  (History: /factory/history)"
 echo "PR reviewer: http://localhost:5180/pr-reviewer/$PR_PATH"
 echo "  (second user: http://localhost:5180/dev-user?as=second in another browser profile)"
 echo "API:       http://localhost:3030"

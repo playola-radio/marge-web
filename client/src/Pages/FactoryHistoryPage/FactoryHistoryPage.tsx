@@ -67,7 +67,7 @@ function Loaded({ data }: { data: BuildsResponse }) {
         />
       ) : (
         <div className="history__content">
-          <div className="history-list__head desktop-only" aria-hidden="true">
+          <div className="history-list__head" aria-hidden="true">
             <span>Status</span>
             <span>Design</span>
             <span>Pull requests</span>

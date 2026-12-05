@@ -219,7 +219,10 @@ export default function FactoryBuildPage() {
             title="No such build"
             text="The factory hasn't reported a build at this address."
           >
-            <Link className="overview__retry" to="/factory/history">
+            <Link
+              className="overview__retry overview__retry--quiet"
+              to="/factory/history"
+            >
               All builds
             </Link>
           </Panel>
