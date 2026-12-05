@@ -1,5 +1,9 @@
 import axios from "axios";
-import { fetchFactorySnapshot } from "./FactoryService";
+import {
+  fetchBuild,
+  fetchBuilds,
+  fetchFactorySnapshot,
+} from "./FactoryService";
 import { saveSession } from "../utils/session";
 import { makeToken } from "../test/tokens";
 
@@ -29,6 +33,46 @@ test("fetchFactorySnapshot sends the stored token with a 15 s timeout and return
   await expect(fetchFactorySnapshot()).resolves.toEqual(data);
   expect(get).toHaveBeenCalledWith(
     expect.stringMatching(/\/v1\/factory\/snapshot$/),
+    { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 },
+  );
+});
+
+test("fetchBuilds asks for the history with the stored token and a 15 s timeout", async () => {
+  const token = makeToken();
+  saveSession(token);
+  const data = {
+    inFlight: [],
+    ended: [],
+    truncated: false,
+    snapshotReceivedAt: null,
+    serverNow: "2026-11-30T14:30:00.000Z",
+  };
+  get.mockResolvedValue({ data });
+
+  await expect(fetchBuilds()).resolves.toEqual(data);
+  expect(get).toHaveBeenCalledWith(
+    `${import.meta.env.VITE_SERVER_BASE_URL}/v1/factory/builds`,
+    { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 },
+  );
+});
+
+test("fetchBuild asks for one build, encoding its id", async () => {
+  const token = makeToken();
+  saveSession(token);
+  const data = { build: {}, events: [] };
+  get.mockResolvedValue({ data });
+
+  await expect(
+    fetchBuild("5b1f7c52-94c5-4a0e-8d0e-6f2f0a9d7e11"),
+  ).resolves.toEqual(data);
+  expect(get).toHaveBeenCalledWith(
+    `${import.meta.env.VITE_SERVER_BASE_URL}/v1/factory/builds/5b1f7c52-94c5-4a0e-8d0e-6f2f0a9d7e11`,
+    { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 },
+  );
+
+  await fetchBuild("a/b?c#d");
+  expect(get).toHaveBeenLastCalledWith(
+    `${import.meta.env.VITE_SERVER_BASE_URL}/v1/factory/builds/a%2Fb%3Fc%23d`,
     { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 },
   );
 });

@@ -51,3 +51,65 @@ export async function fetchFactorySnapshot(): Promise<SnapshotResponse> {
   );
   return data;
 }
+
+export type PullRequestOutcome = "merged" | "closed" | "opened" | "not_opened";
+
+export type BuildPullRequest = {
+  position: number;
+  outcome: PullRequestOutcome;
+  pullRequest: { number: number; url: string } | null;
+};
+
+export type BuildSummary = {
+  runId: string;
+  repo: string;
+  title: string;
+  outcome: "finished" | "abandoned" | null;
+  live: { label: string; role: string } | null;
+  startedAt: string;
+  lastEventAt: string;
+  prs: BuildPullRequest[];
+};
+
+export type BuildsResponse = {
+  inFlight: BuildSummary[];
+  ended: BuildSummary[];
+  truncated: boolean;
+  snapshotReceivedAt: string | null;
+  serverNow: string;
+};
+
+export type BuildEvent = {
+  id: string;
+  at: string;
+  pr: number | null;
+  type: string;
+};
+
+export type BuildDetail = Omit<BuildSummary, "live" | "prs"> & {
+  live: { label: string; role: string; reason: string } | null;
+  prs: (BuildPullRequest & { searchUrl: string | null })[];
+};
+
+export type BuildResponse = {
+  build: BuildDetail;
+  events: BuildEvent[];
+  snapshotReceivedAt: string | null;
+  serverNow: string;
+};
+
+export async function fetchBuilds(): Promise<BuildsResponse> {
+  const { data } = await axios.get<BuildsResponse>(
+    `${serverBaseUrl}/v1/factory/builds`,
+    { headers: { Authorization: "Bearer " + readToken() }, timeout: 15_000 },
+  );
+  return data;
+}
+
+export async function fetchBuild(runId: string): Promise<BuildResponse> {
+  const { data } = await axios.get<BuildResponse>(
+    `${serverBaseUrl}/v1/factory/builds/${encodeURIComponent(runId)}`,
+    { headers: { Authorization: "Bearer " + readToken() }, timeout: 15_000 },
+  );
+  return data;
+}
