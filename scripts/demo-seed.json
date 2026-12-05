@@ -61,13 +61,226 @@
         "stages": ["Implement", "Review gate", "PR open", "Reviewers", "Merge"],
         "currentStage": 0,
         "reason": "Still implementing. Nothing new for 1 h 10 min.",
-        "pr": { "position": 1, "total": 1, "number": null, "url": null },
+        "pr": {
+          "position": 1,
+          "total": 1,
+          "number": null,
+          "url": null
+        },
         "lastEventAt": "2026-11-21T17:32:10.000Z"
       }
     ],
-    "counts": { "upNext": 3, "planNotFinished": 1, "done": 22 }
+    "counts": {
+      "upNext": 3,
+      "planNotFinished": 1,
+      "done": 22
+    }
   },
   "events": [
+    {
+      "id": "705060c7-2da6-5de9-b8cf-79d19fe34890",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T09:15:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": null,
+      "type": "design claimed",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "15aa2775-10a8-5f94-b366-343ed8e77854",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T09:15:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": 1,
+      "type": "pr started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "500e3110-179a-5fde-8d8b-79769a1593f7",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T09:27:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": 1,
+      "type": "pr implemented",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "1bed13f7-67d2-5421-a5fd-86859f85c245",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T09:28:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": 1,
+      "type": "gate started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "32269181-2a87-5adc-a8d7-65f78333148d",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T09:36:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": 1,
+      "type": "gate clean",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "27e58cc3-fd17-51dd-94cb-e43151fc9c3f",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T09:37:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": 1,
+      "type": "pr opened",
+      "details": {
+        "number": 806
+      },
+      "artifactId": "9d18c5a1-8074-579f-8f74-0e7808dfb876"
+    },
+    {
+      "id": "f678539b-cde2-58ba-bd04-af51773408cf",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T09:37:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": 1,
+      "type": "pr waiting on owner",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "d12366fb-d6ac-5cf1-8f68-69d8e41f1e18",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T09:55:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": 1,
+      "type": "pr merged",
+      "details": {
+        "number": 806
+      },
+      "artifactId": "fd38e628-ba7b-5d01-9317-6952fdcea1fd"
+    },
+    {
+      "id": "39c5ef55-526d-51b6-b361-872f9278ea7e",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T09:56:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": 2,
+      "type": "pr started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "4b7e3c1b-467e-5387-aa9c-5046992120aa",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T10:13:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": 2,
+      "type": "pr needs attention",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "dc005aaa-f53b-5d84-b4ff-875037dfee46",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T10:18:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": 2,
+      "type": "pr started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "6f6f4b9c-b3c8-565c-84d0-fb054abaeb2f",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T10:35:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": 2,
+      "type": "pr implemented",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "5596f113-8527-5273-a69c-0490beaf7b32",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T10:36:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": 2,
+      "type": "gate started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "2834e153-0886-5742-919d-dcc7658a4f5b",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T10:50:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": 2,
+      "type": "gate clean",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "8726b34d-a819-5c11-9cbb-7d35526a55a5",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T10:51:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": 2,
+      "type": "pr opened",
+      "details": {
+        "number": 812
+      },
+      "artifactId": "1ca4e701-22fe-5d92-8913-9499dbfee705"
+    },
+    {
+      "id": "a7b4b78c-779e-531a-a83a-431b8bf11015",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T10:51:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": 2,
+      "type": "pr waiting on owner",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "0062e132-0884-5902-88f8-6b6061c31e75",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T14:15:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": 2,
+      "type": "review started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "f8c27605-8765-558f-964f-dfa8e2309167",
+      "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+      "at": "2026-11-21T14:25:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "014-recorded-shows",
+      "pr": 2,
+      "type": "review round",
+      "details": {},
+      "artifactId": null
+    },
     {
       "id": "0d841412-1ae9-4af5-9c3d-a2e58a6099f0",
       "runId": "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
@@ -81,9 +294,782 @@
         "url": "https://github.com/playola-radio/playola/pull/812"
       },
       "artifactId": "0969de36-50de-4b61-9340-408a40d162ae"
+    },
+    {
+      "id": "d29f9986-0d50-569f-bb18-b89497ff31ff",
+      "runId": "3f0e2a51-7b8c-4d2e-9a61-0c5d8e7f1b24",
+      "at": "2026-11-21T16:20:00.000Z",
+      "repo": "playola-radio/factory",
+      "design": "004-notify-on-pause",
+      "pr": null,
+      "type": "design claimed",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "edac7a8f-6413-5b54-82a4-c445ba690f74",
+      "runId": "3f0e2a51-7b8c-4d2e-9a61-0c5d8e7f1b24",
+      "at": "2026-11-21T16:21:00.000Z",
+      "repo": "playola-radio/factory",
+      "design": "004-notify-on-pause",
+      "pr": 1,
+      "type": "pr started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "495ae4ef-3aa2-5acb-b9ef-d00ea0bf410b",
+      "runId": "3f0e2a51-7b8c-4d2e-9a61-0c5d8e7f1b24",
+      "at": "2026-11-21T16:45:00.000Z",
+      "repo": "playola-radio/factory",
+      "design": "004-notify-on-pause",
+      "pr": null,
+      "type": "build refused for space",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "dd74c44f-de08-5b2c-bea7-cc9fa55d9dca",
+      "runId": "3f0e2a51-7b8c-4d2e-9a61-0c5d8e7f1b24",
+      "at": "2026-11-21T17:00:00.000Z",
+      "repo": "playola-radio/factory",
+      "design": "004-notify-on-pause",
+      "pr": null,
+      "type": "build refused for space",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "849778a6-82f9-5d11-9c19-0ed5e435f8d6",
+      "runId": "3f0e2a51-7b8c-4d2e-9a61-0c5d8e7f1b24",
+      "at": "2026-11-21T17:20:00.000Z",
+      "repo": "playola-radio/factory",
+      "design": "004-notify-on-pause",
+      "pr": 1,
+      "type": "pr started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "3951bd16-37bd-5bf2-9ac7-6598ac9b309d",
+      "runId": "3f0e2a51-7b8c-4d2e-9a61-0c5d8e7f1b24",
+      "at": "2026-11-21T17:32:09.000Z",
+      "repo": "playola-radio/factory",
+      "design": "004-notify-on-pause",
+      "pr": 1,
+      "type": "pr implemented",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "8b1ed243-5e80-5c3a-8e33-ce08c2dc0e64",
+      "runId": "c8a3393e-39cf-516b-aac6-3dcd077a2b66",
+      "at": "2026-11-19T19:54:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "004-pr-reviewer-ask-threads",
+      "pr": null,
+      "type": "design claimed",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "9ca304ad-9ef4-5eb1-895a-0247da76c09e",
+      "runId": "c8a3393e-39cf-516b-aac6-3dcd077a2b66",
+      "at": "2026-11-19T19:55:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "004-pr-reviewer-ask-threads",
+      "pr": 1,
+      "type": "pr started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "6dd31c90-5025-54a6-bb05-db740b07dc78",
+      "runId": "c8a3393e-39cf-516b-aac6-3dcd077a2b66",
+      "at": "2026-11-19T20:07:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "004-pr-reviewer-ask-threads",
+      "pr": 1,
+      "type": "pr implemented",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "2b168d73-fbe2-50c7-a915-df68ddfbd3c9",
+      "runId": "c8a3393e-39cf-516b-aac6-3dcd077a2b66",
+      "at": "2026-11-19T20:08:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "004-pr-reviewer-ask-threads",
+      "pr": 1,
+      "type": "gate started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "fe3d36a4-39c3-5930-8034-22bb8980ffcc",
+      "runId": "c8a3393e-39cf-516b-aac6-3dcd077a2b66",
+      "at": "2026-11-19T20:16:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "004-pr-reviewer-ask-threads",
+      "pr": 1,
+      "type": "gate clean",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "c569266d-0cd0-5d6d-8d2c-22cae7a2677b",
+      "runId": "c8a3393e-39cf-516b-aac6-3dcd077a2b66",
+      "at": "2026-11-19T20:17:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "004-pr-reviewer-ask-threads",
+      "pr": 1,
+      "type": "pr opened",
+      "details": {
+        "number": 33
+      },
+      "artifactId": "9b650bb3-448b-55a6-8432-c7196cd14ba8"
+    },
+    {
+      "id": "5281c1b3-6e36-5ab5-b101-c8da3f83d838",
+      "runId": "c8a3393e-39cf-516b-aac6-3dcd077a2b66",
+      "at": "2026-11-19T20:17:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "004-pr-reviewer-ask-threads",
+      "pr": 1,
+      "type": "pr waiting on owner",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "945fb0a3-3fbf-5144-a8c7-55773a18bbbc",
+      "runId": "c8a3393e-39cf-516b-aac6-3dcd077a2b66",
+      "at": "2026-11-19T20:35:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "004-pr-reviewer-ask-threads",
+      "pr": 1,
+      "type": "pr merged",
+      "details": {
+        "number": 33
+      },
+      "artifactId": "2c77d231-bab0-5f5a-a552-0c16c63a8c5b"
+    },
+    {
+      "id": "047826d5-de89-53bb-82f7-03ca6fc1f381",
+      "runId": "c8a3393e-39cf-516b-aac6-3dcd077a2b66",
+      "at": "2026-11-19T20:39:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "004-pr-reviewer-ask-threads",
+      "pr": 2,
+      "type": "pr started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "d732299b-df6e-5ca5-802b-56246ed2eed5",
+      "runId": "c8a3393e-39cf-516b-aac6-3dcd077a2b66",
+      "at": "2026-11-19T20:51:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "004-pr-reviewer-ask-threads",
+      "pr": 2,
+      "type": "pr implemented",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "aa70d502-1efe-54d5-b6cc-35016eed9d63",
+      "runId": "c8a3393e-39cf-516b-aac6-3dcd077a2b66",
+      "at": "2026-11-19T20:52:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "004-pr-reviewer-ask-threads",
+      "pr": 2,
+      "type": "gate started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "bd4547d9-48cb-5ffb-95b6-a4ff1b49963f",
+      "runId": "c8a3393e-39cf-516b-aac6-3dcd077a2b66",
+      "at": "2026-11-19T21:00:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "004-pr-reviewer-ask-threads",
+      "pr": 2,
+      "type": "gate clean",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "a1945dc1-d2ea-52d5-b44d-54c0891a8534",
+      "runId": "c8a3393e-39cf-516b-aac6-3dcd077a2b66",
+      "at": "2026-11-19T21:01:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "004-pr-reviewer-ask-threads",
+      "pr": 2,
+      "type": "pr opened",
+      "details": {
+        "number": 35
+      },
+      "artifactId": "db7ac624-ee39-5c07-9e93-63cacf90069b"
+    },
+    {
+      "id": "71093b5b-43a9-5bb3-9173-b78d2d30446b",
+      "runId": "c8a3393e-39cf-516b-aac6-3dcd077a2b66",
+      "at": "2026-11-19T21:01:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "004-pr-reviewer-ask-threads",
+      "pr": 2,
+      "type": "pr waiting on owner",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "613ab7c5-dcef-5c96-b348-35ac88e4d5dc",
+      "runId": "c8a3393e-39cf-516b-aac6-3dcd077a2b66",
+      "at": "2026-11-19T21:19:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "004-pr-reviewer-ask-threads",
+      "pr": 2,
+      "type": "pr merged",
+      "details": {
+        "number": 35
+      },
+      "artifactId": "59e68123-7bef-51ba-a60d-a47274340e50"
+    },
+    {
+      "id": "e622c174-4792-5ce7-ab4c-25f6558e0500",
+      "runId": "c8a3393e-39cf-516b-aac6-3dcd077a2b66",
+      "at": "2026-11-19T22:04:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "004-pr-reviewer-ask-threads",
+      "pr": null,
+      "type": "design finished",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "a74ade31-2634-548c-a1bb-ce2ce2c13014",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T12:32:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": null,
+      "type": "design claimed",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "c050e318-785d-5dbf-ae0f-c1c9e76c6b4e",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T12:32:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 1,
+      "type": "pr started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "1e764300-0a83-5790-82ef-2e7f2bbd0276",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T12:44:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 1,
+      "type": "pr implemented",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "af5bad65-ac35-5db9-829b-57e5b691f818",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T12:45:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 1,
+      "type": "gate started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "f44b1124-5397-5e4c-a340-1630a6bd22ab",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T12:53:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 1,
+      "type": "gate clean",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "e1f3308f-52f5-52c6-92af-3c8d79e72e3f",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T12:54:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 1,
+      "type": "pr opened",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "0454ab54-facd-5db0-a603-b1b90ad8ae86",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T12:54:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 1,
+      "type": "pr waiting on owner",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "69be32d8-c156-5fe9-8181-291749ff3735",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T13:12:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 1,
+      "type": "pr merged",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "8b568eee-ac7b-57e7-9f21-0be50c2043e3",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T13:13:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 2,
+      "type": "pr started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "2074fe77-47dc-58ee-85fd-c979e214f738",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T13:32:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 2,
+      "type": "pr implemented",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "f3e7f785-c1ee-5d2d-b26a-17024bb03b71",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T13:33:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 2,
+      "type": "gate started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "a1f6eb8b-a264-5b23-8547-d924af88a21f",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T13:42:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 2,
+      "type": "gate did not run",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "30880c29-8830-5d9f-8ebc-55dfb679987d",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T13:47:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 2,
+      "type": "gate started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "b704401e-ac3a-5e3f-ab82-e640998b1961",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T13:57:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 2,
+      "type": "gate clean",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "a5c044e0-a054-54c0-855e-582a5b2f7883",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T13:58:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 2,
+      "type": "pr opened",
+      "details": {
+        "number": 25
+      },
+      "artifactId": "1b8c6279-a71e-5e70-a041-f9120860beba"
+    },
+    {
+      "id": "80a50374-30e0-545b-8489-de211274d4d9",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T13:58:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 2,
+      "type": "pr waiting on owner",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "a373b461-c17d-5666-9171-2a7e7319b263",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T14:32:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 2,
+      "type": "pr closed",
+      "details": {
+        "number": 25
+      },
+      "artifactId": "569fde3b-b2fd-5ca8-a152-04295b1beb66"
+    },
+    {
+      "id": "1918a220-d2a4-5139-83e3-f1842380b1fa",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T14:33:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 3,
+      "type": "pr started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "f1808c81-bed6-5e27-9631-07eb5f63499d",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T14:52:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 3,
+      "type": "pr needs attention",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "499e2908-7175-542c-b0f9-ec16246e488d",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T14:53:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 3,
+      "type": "pr started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "b17f8368-6e42-5439-8949-e64383da89b0",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-17T15:12:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": 3,
+      "type": "pr needs attention",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "b45f161a-dffe-54d0-9f34-a0bcb02702cf",
+      "runId": "0bedfdf7-4091-518f-a981-ad8912b3f373",
+      "at": "2026-11-18T11:20:00.000Z",
+      "repo": "playola-radio/marge-web",
+      "design": "003-pr-reviewer-read",
+      "pr": null,
+      "type": "design abandoned",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "23c862f2-b6cb-5ba5-8bcf-aeea884762ee",
+      "runId": "6d6e34b3-3b79-5c62-bc5b-04b725e5b29f",
+      "at": "2026-11-16T16:40:00.000Z",
+      "repo": "playola-radio/playola-radio-ios",
+      "design": "007-voicetrack-editor",
+      "pr": null,
+      "type": "design claimed",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "ad85fcef-22bc-5b2b-958b-75a946c382e6",
+      "runId": "6d6e34b3-3b79-5c62-bc5b-04b725e5b29f",
+      "at": "2026-11-16T16:41:00.000Z",
+      "repo": "playola-radio/playola-radio-ios",
+      "design": "007-voicetrack-editor",
+      "pr": 1,
+      "type": "pr started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "61a3a732-c978-503f-a2e9-d16fe112c654",
+      "runId": "6d6e34b3-3b79-5c62-bc5b-04b725e5b29f",
+      "at": "2026-11-16T17:10:00.000Z",
+      "repo": "playola-radio/playola-radio-ios",
+      "design": "007-voicetrack-editor",
+      "pr": 1,
+      "type": "pr implemented",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "11b5f2b5-2853-5d15-8bc5-a43461b8ca59",
+      "runId": "6d6e34b3-3b79-5c62-bc5b-04b725e5b29f",
+      "at": "2026-11-16T17:11:00.000Z",
+      "repo": "playola-radio/playola-radio-ios",
+      "design": "007-voicetrack-editor",
+      "pr": 1,
+      "type": "gate started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "b20bec54-7d69-5a7b-90a3-62b56a4928c0",
+      "runId": "6d6e34b3-3b79-5c62-bc5b-04b725e5b29f",
+      "at": "2026-11-16T17:24:00.000Z",
+      "repo": "playola-radio/playola-radio-ios",
+      "design": "007-voicetrack-editor",
+      "pr": 1,
+      "type": "gate clean",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "3dfbb4b7-aa9c-589a-9a69-7defc5a257e5",
+      "runId": "6d6e34b3-3b79-5c62-bc5b-04b725e5b29f",
+      "at": "2026-11-16T17:25:00.000Z",
+      "repo": "playola-radio/playola-radio-ios",
+      "design": "007-voicetrack-editor",
+      "pr": 1,
+      "type": "pr opened",
+      "details": {
+        "number": 398
+      },
+      "artifactId": "cdf957e2-8789-5ae9-8867-29bbdb677162"
+    },
+    {
+      "id": "cf73ee75-73ee-52c8-bcb1-3569d4e3bf26",
+      "runId": "6d6e34b3-3b79-5c62-bc5b-04b725e5b29f",
+      "at": "2026-11-16T17:25:00.000Z",
+      "repo": "playola-radio/playola-radio-ios",
+      "design": "007-voicetrack-editor",
+      "pr": 1,
+      "type": "pr waiting on owner",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "cc192ba1-f149-5c1a-8b98-4aff85d0d33a",
+      "runId": "6d6e34b3-3b79-5c62-bc5b-04b725e5b29f",
+      "at": "2026-11-16T19:30:00.000Z",
+      "repo": "playola-radio/playola-radio-ios",
+      "design": "007-voicetrack-editor",
+      "pr": 1,
+      "type": "pr closed",
+      "details": {
+        "number": 398
+      },
+      "artifactId": "8f4848e3-1990-57b5-b3b8-6f028c6efe35"
+    },
+    {
+      "id": "766871c3-3f4a-5ed7-8cf9-d981dbce200e",
+      "runId": "6d6e34b3-3b79-5c62-bc5b-04b725e5b29f",
+      "at": "2026-11-16T19:35:00.000Z",
+      "repo": "playola-radio/playola-radio-ios",
+      "design": "007-voicetrack-editor",
+      "pr": null,
+      "type": "design abandoned",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "701f058d-c5f8-5689-89df-bdadaa0f80f4",
+      "runId": "537ff7e7-970b-5ff2-ade9-ef7561a9bff2",
+      "at": "2026-11-15T10:21:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "008-show notes",
+      "pr": null,
+      "type": "design claimed",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "bed2b251-24b9-5487-a99b-e567693ca54d",
+      "runId": "537ff7e7-970b-5ff2-ade9-ef7561a9bff2",
+      "at": "2026-11-15T10:22:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "008-show notes",
+      "pr": 1,
+      "type": "pr started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "79c3706a-443b-54f4-beda-10b6ef413dfb",
+      "runId": "537ff7e7-970b-5ff2-ade9-ef7561a9bff2",
+      "at": "2026-11-15T10:41:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "008-show notes",
+      "pr": 1,
+      "type": "pr implemented",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "65af1d79-81df-5a04-a638-9de4d440dc30",
+      "runId": "537ff7e7-970b-5ff2-ade9-ef7561a9bff2",
+      "at": "2026-11-15T10:42:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "008-show notes",
+      "pr": 1,
+      "type": "gate started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "8fbaaaa8-e65a-50bb-aabb-1249c42a0832",
+      "runId": "537ff7e7-970b-5ff2-ade9-ef7561a9bff2",
+      "at": "2026-11-15T10:51:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "008-show notes",
+      "pr": 1,
+      "type": "gate clean",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "7d45595e-9a4f-53f8-b8c4-10fe02c3b0c9",
+      "runId": "537ff7e7-970b-5ff2-ade9-ef7561a9bff2",
+      "at": "2026-11-15T10:52:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "008-show notes",
+      "pr": 1,
+      "type": "pr opened",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "77a99e31-1de8-5f54-9cec-a29a2cc424d3",
+      "runId": "537ff7e7-970b-5ff2-ade9-ef7561a9bff2",
+      "at": "2026-11-15T10:53:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "008-show notes",
+      "pr": 1,
+      "type": "pr waiting on owner",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "a9712623-5f86-5c38-b42e-2e0df53de368",
+      "runId": "537ff7e7-970b-5ff2-ade9-ef7561a9bff2",
+      "at": "2026-11-15T13:28:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "008-show notes",
+      "pr": null,
+      "type": "design finished",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "6f6598f2-c307-5e0d-91a9-6f50140ca22d",
+      "runId": "08bddfb1-d807-53e6-89ff-06e8be1c1ff7",
+      "at": "2026-11-10T14:15:00.000Z",
+      "repo": "playola-radio/factory",
+      "design": "003-space-check",
+      "pr": null,
+      "type": "design claimed",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "2143515a-0a9d-5f69-bcf2-a89098169431",
+      "runId": "08bddfb1-d807-53e6-89ff-06e8be1c1ff7",
+      "at": "2026-11-10T18:45:00.000Z",
+      "repo": "playola-radio/factory",
+      "design": "003-space-check",
+      "pr": null,
+      "type": "build paused",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "254e7576-8f0a-56d5-8bb8-e87633ff7c44",
+      "runId": "e4e7a103-6d0a-5054-9df2-f518152f7fd1",
+      "at": "2026-11-20T08:00:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "012-station-search",
+      "pr": null,
+      "type": "build refused for space",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "6e30df76-e7e7-5d7e-9bf4-74e898d40606",
+      "runId": "e4e7a103-6d0a-5054-9df2-f518152f7fd1",
+      "at": "2026-11-20T08:35:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "012-station-search",
+      "pr": null,
+      "type": "build refused for space",
+      "details": {},
+      "artifactId": null
     }
   ],
   "artifacts": [
+    {
+      "id": "9d18c5a1-8074-579f-8f74-0e7808dfb876",
+      "kind": "pr_report",
+      "at": "2026-11-21T09:37:00.000Z",
+      "body": {
+        "implementation": {},
+        "gate": {},
+        "review": {},
+        "pullRequest": {
+          "number": 806,
+          "url": "https://github.com/playola-radio/playola/pull/806"
+        }
+      }
+    },
+    {
+      "id": "fd38e628-ba7b-5d01-9317-6952fdcea1fd",
+      "kind": "pr_report",
+      "at": "2026-11-21T09:55:00.000Z",
+      "body": {
+        "implementation": {},
+        "gate": {},
+        "review": {},
+        "pullRequest": {
+          "number": 806,
+          "url": "https://github.com/playola-radio/playola/pull/806"
+        }
+      }
+    },
+    {
+      "id": "1ca4e701-22fe-5d92-8913-9499dbfee705",
+      "kind": "pr_report",
+      "at": "2026-11-21T10:51:00.000Z",
+      "body": {
+        "implementation": {},
+        "gate": {},
+        "review": {},
+        "pullRequest": {
+          "number": 812,
+          "url": "https://github.com/playola-radio/playola/pull/812"
+        }
+      }
+    },
     {
       "id": "0969de36-50de-4b61-9340-408a40d162ae",
       "kind": "pr_report",
@@ -91,8 +1077,123 @@
       "body": {
         "implementation": {},
         "gate": {},
-        "pullRequest": {},
-        "review": {}
+        "review": {},
+        "pullRequest": {
+          "number": 812,
+          "url": "https://github.com/playola-radio/playola/pull/812"
+        }
+      }
+    },
+    {
+      "id": "9b650bb3-448b-55a6-8432-c7196cd14ba8",
+      "kind": "pr_report",
+      "at": "2026-11-19T20:17:00.000Z",
+      "body": {
+        "implementation": {},
+        "gate": {},
+        "review": {},
+        "pullRequest": {
+          "number": 33,
+          "url": "https://github.com/playola-radio/marge-web/pull/33"
+        }
+      }
+    },
+    {
+      "id": "2c77d231-bab0-5f5a-a552-0c16c63a8c5b",
+      "kind": "pr_report",
+      "at": "2026-11-19T20:35:00.000Z",
+      "body": {
+        "implementation": {},
+        "gate": {},
+        "review": {},
+        "pullRequest": {
+          "number": 33,
+          "url": "https://github.com/playola-radio/marge-web/pull/33"
+        }
+      }
+    },
+    {
+      "id": "db7ac624-ee39-5c07-9e93-63cacf90069b",
+      "kind": "pr_report",
+      "at": "2026-11-19T21:01:00.000Z",
+      "body": {
+        "implementation": {},
+        "gate": {},
+        "review": {},
+        "pullRequest": {
+          "number": 35,
+          "url": "https://github.com/playola-radio/marge-web/pull/35"
+        }
+      }
+    },
+    {
+      "id": "59e68123-7bef-51ba-a60d-a47274340e50",
+      "kind": "pr_report",
+      "at": "2026-11-19T21:19:00.000Z",
+      "body": {
+        "implementation": {},
+        "gate": {},
+        "review": {},
+        "pullRequest": {
+          "number": 35,
+          "url": "https://github.com/playola-radio/marge-web/pull/35"
+        }
+      }
+    },
+    {
+      "id": "1b8c6279-a71e-5e70-a041-f9120860beba",
+      "kind": "pr_report",
+      "at": "2026-11-17T13:58:00.000Z",
+      "body": {
+        "implementation": {},
+        "gate": {},
+        "review": {},
+        "pullRequest": {
+          "number": 25,
+          "url": "https://github.com/playola-radio/marge-web/pull/25"
+        }
+      }
+    },
+    {
+      "id": "569fde3b-b2fd-5ca8-a152-04295b1beb66",
+      "kind": "pr_report",
+      "at": "2026-11-17T14:32:00.000Z",
+      "body": {
+        "implementation": {},
+        "gate": {},
+        "review": {},
+        "pullRequest": {
+          "number": 25,
+          "url": "https://github.com/playola-radio/marge-web/pull/25"
+        }
+      }
+    },
+    {
+      "id": "cdf957e2-8789-5ae9-8867-29bbdb677162",
+      "kind": "pr_report",
+      "at": "2026-11-16T17:25:00.000Z",
+      "body": {
+        "implementation": {},
+        "gate": {},
+        "review": {},
+        "pullRequest": {
+          "number": 398,
+          "url": "https://github.com/playola-radio/playola-radio-ios/pull/398"
+        }
+      }
+    },
+    {
+      "id": "8f4848e3-1990-57b5-b3b8-6f028c6efe35",
+      "kind": "pr_report",
+      "at": "2026-11-16T19:30:00.000Z",
+      "body": {
+        "implementation": {},
+        "gate": {},
+        "review": {},
+        "pullRequest": {
+          "number": 398,
+          "url": "https://github.com/playola-radio/playola-radio-ios/pull/398"
+        }
       }
     }
   ]
