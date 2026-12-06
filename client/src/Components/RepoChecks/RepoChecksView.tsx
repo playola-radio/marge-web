@@ -57,7 +57,7 @@ export default function RepoChecksView({
   const hasSide = hasStep || prompt !== null;
 
   return (
-    <div className={`repo-checks${hasSide ? " repo-checks--side" : ""}`}>
+    <div className="repo-checks">
       <div className="repo-checks__main">
         <Section
           kind="missing"

@@ -1949,6 +1949,8 @@ button {
 
 .repo-grid__scroll {
   overflow-x: auto;
+  /* The table's 6 px bottom border-spacing sits past its -6px margin; clip it rather than scroll to it. */
+  overflow-y: hidden;
 }
 
 .repo-grid__table {
@@ -2112,8 +2114,8 @@ button {
 }
 
 .repo-grid__cell .cell-mark {
-  width: 24px !important;
-  height: 24px !important;
+  width: 24px;
+  height: 24px;
 }
 
 .cell-mark--met {
@@ -2182,8 +2184,8 @@ button {
 }
 
 .repo-legend .cell-mark {
-  width: 22px !important;
-  height: 22px !important;
+  width: 22px;
+  height: 22px;
 }
 
 .repos-loading {
@@ -2460,8 +2462,8 @@ button {
 }
 
 .requirement-item .cell-mark {
-  width: 26px !important;
-  height: 26px !important;
+  width: 26px;
+  height: 26px;
 }
 
 .requirement-item--missing {

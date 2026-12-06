@@ -15,7 +15,6 @@ export function CellMark({
   return (
     <span
       className={`cell-mark cell-mark--${cell}`}
-      style={{ width: size, height: size }}
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}

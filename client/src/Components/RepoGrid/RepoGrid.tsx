@@ -86,7 +86,7 @@ export default function RepoGrid({
                   </th>
                 );
               })}
-              <th scope="col" className="repo-grid__end-head">
+              <th scope="col">
                 <span className="visually-hidden">Result</span>
               </th>
             </tr>
@@ -143,7 +143,7 @@ export default function RepoGrid({
   );
 }
 
-export function Legend() {
+function Legend() {
   return (
     <ul className="repo-legend" aria-label="Legend">
       <li className="repo-legend__item">

@@ -22,7 +22,6 @@ export type CheckGroups = {
 
 export type EndLabel = {
   kind: "missing" | "notChecked" | "allMet";
-  count: number;
   label: string;
 };
 
@@ -72,12 +71,12 @@ export function endLabelOf(
   );
   const missing = cells.filter((cell) => cell === "missing").length;
   if (missing > 0) {
-    return { kind: "missing", count: missing, label: `${missing} missing` };
+    return { kind: "missing", label: `${missing} missing` };
   }
   if (cells.includes("notChecked")) {
-    return { kind: "notChecked", count: 0, label: "Not checked yet" };
+    return { kind: "notChecked", label: "Not checked yet" };
   }
-  return { kind: "allMet", count: 0, label: "All met" };
+  return { kind: "allMet", label: "All met" };
 }
 
 export function countLine(
@@ -140,7 +139,8 @@ const MIN_REQUIREMENT_COLUMN = 64;
 
 /**
  * The grid's repo and end column widths and its minimum width. The drawn 340 px and 170 px columns while
- * they leave every requirement 64 px in 1360 px; otherwise 280 px and 120 px, past which the grid scrolls.
+ * they leave every requirement 64 px in 1360 px; otherwise 240 px and 160 px (wide enough for "Not checked yet"
+ * and the chevron), past which the grid scrolls.
  */
 export function gridColumns(requirementCount: number): {
   repo: number;
@@ -149,7 +149,7 @@ export function gridColumns(requirementCount: number): {
 } {
   const columns = requirementCount * MIN_REQUIREMENT_COLUMN;
   const roomy = 340 + columns + 170 <= GRID_ROOM;
-  const repo = roomy ? 340 : 280;
-  const end = roomy ? 170 : 120;
+  const repo = roomy ? 340 : 240;
+  const end = roomy ? 170 : 160;
   return { repo, end, minWidth: repo + columns + end };
 }

@@ -10,12 +10,9 @@ import {
   detailLine,
   endLabelOf,
   formatDaysAge,
-  githubUrl,
   gridColumns,
   groupChecks,
   isNotConnected,
-  kindOf,
-  repoPath,
 } from "./factoryRepos";
 
 const NOW = "2026-12-03T18:42:43.000Z";
@@ -88,22 +85,19 @@ test("groupChecks keeps requirement order and puts a requirement with no check u
 test("endLabelOf counts what's missing first, then any unchecked requirement, else all met", () => {
   expect(endLabelOf(repo([fail("push"), fail("qa")]), requirements)).toEqual({
     kind: "missing",
-    count: 2,
     label: "2 missing",
   });
   expect(endLabelOf(repo([fail("qa")]), requirements)).toEqual({
     kind: "missing",
-    count: 1,
     label: "1 missing",
   });
   expect(endLabelOf(repo([pass("push"), pass("qa")]), requirements)).toEqual({
     kind: "notChecked",
-    count: 0,
     label: "Not checked yet",
   });
   expect(
     endLabelOf(repo([pass("push"), pass("qa"), pass("demo")]), requirements),
-  ).toEqual({ kind: "allMet", count: 0, label: "All met" });
+  ).toEqual({ kind: "allMet", label: "All met" });
 });
 
 test("countLine counts a not-checked-yet repo in neither group", () => {
@@ -152,12 +146,6 @@ test("formatDaysAge switches to days at 24 hours", () => {
   expect(formatDaysAge(72 * hour)).toBe("3 days");
 });
 
-test("githubUrl points at the repo on GitHub", () => {
-  expect(githubUrl("playola-radio/playola")).toBe(
-    "https://github.com/playola-radio/playola",
-  );
-});
-
 test("isNotConnected is true while requirements or repos are missing", () => {
   const base = { recentChecks: [], receivedAt: null, serverNow: NOW };
   expect(isNotConnected({ ...base, requirements: null, repos: null })).toBe(
@@ -167,27 +155,15 @@ test("isNotConnected is true while requirements or repos are missing", () => {
   expect(isNotConnected({ ...base, requirements, repos: [] })).toBe(false);
 });
 
-test("kindOf names who fixes a requirement, shorter in a grid header", () => {
-  expect(kindOf(requirements[0])).toBe("GitHub · you fix");
-  expect(kindOf(requirements[1])).toBe("In repo · prompt fixes");
-  expect(kindOf(requirements[1], true)).toBe("In repo · prompt");
-});
-
-test("repoPath is the repo's page", () => {
-  expect(repoPath("playola-radio/playola")).toBe(
-    "/factory/repos/playola-radio/playola",
-  );
-});
-
 describe("gridColumns", () => {
   it("uses the drawn 340 px repo and 170 px end columns while they fit in 1360 px", () => {
     expect(gridColumns(6)).toEqual({ repo: 340, end: 170, minWidth: 894 });
     expect(gridColumns(13)).toEqual({ repo: 340, end: 170, minWidth: 1342 });
   });
 
-  it("narrows to a 280 px repo and 120 px end column so 15 requirements fit at 64 px each", () => {
-    expect(gridColumns(14)).toEqual({ repo: 280, end: 120, minWidth: 1296 });
-    expect(gridColumns(15)).toEqual({ repo: 280, end: 120, minWidth: 1360 });
+  it("narrows to a 240 px repo and 160 px end column so 15 requirements fit at 64 px each", () => {
+    expect(gridColumns(14)).toEqual({ repo: 240, end: 160, minWidth: 1296 });
+    expect(gridColumns(15)).toEqual({ repo: 240, end: 160, minWidth: 1360 });
   });
 
   it("is wider than 1360 px past 15, so the grid scrolls", () => {

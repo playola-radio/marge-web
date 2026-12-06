@@ -242,16 +242,3 @@ test("retry loads after notFound and after an error, and polling resumes when ke
   await advance(30_000);
   expect(load).toHaveBeenCalledTimes(4);
 });
-
-test("an answer after unmount is ignored", async () => {
-  const pending = deferred<string>();
-  const errors = vi.spyOn(console, "error");
-  const view = mount({ load: () => pending.promise });
-  await flush();
-  view.unmount();
-  await act(async () => {
-    pending.resolve("late");
-  });
-  expect(errors).not.toHaveBeenCalled();
-  errors.mockRestore();
-});

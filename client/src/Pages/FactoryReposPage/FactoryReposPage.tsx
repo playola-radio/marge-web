@@ -30,7 +30,7 @@ export function NotConnectedPanel() {
   );
 }
 
-export function UpdatedAgo({
+function UpdatedAgo({
   receivedAt,
   serverNow,
 }: {
