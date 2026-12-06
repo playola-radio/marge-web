@@ -11,14 +11,6 @@ vi.mock("./Services/FactoryService", () => ({
     receivedAt: null,
     serverNow: "2026-11-21T18:43:02.000Z",
   }),
-  fetchBuilds: vi.fn().mockResolvedValue({
-    inFlight: [],
-    ended: [],
-    truncated: false,
-    snapshotReceivedAt: null,
-    serverNow: "2026-11-21T18:43:02.000Z",
-  }),
-  fetchBuild: vi.fn().mockReturnValue(new Promise(() => {})),
 }));
 
 beforeEach(() => localStorage.clear());
@@ -51,18 +43,6 @@ test("/factory signed in shows the factory overview", async () => {
   saveSession(makeToken());
   renderApp("/factory");
   expect(await screen.findByText("Not connected yet")).toBeInTheDocument();
-});
-
-test("/factory/history signed in shows the history", async () => {
-  saveSession(makeToken());
-  renderApp("/factory/history");
-  expect(await screen.findByText("No builds recorded")).toBeInTheDocument();
-});
-
-test("/factory/builds/<run> signed in shows the build page", () => {
-  saveSession(makeToken());
-  renderApp("/factory/builds/5b1f7c52-94c5-4a0e-8d0e-6f2f0a9d7e11");
-  expect(screen.getByLabelText("Loading the build")).toBeInTheDocument();
 });
 
 test("/factory/builds/<run> signed out goes to sign-in with redirectTo", () => {

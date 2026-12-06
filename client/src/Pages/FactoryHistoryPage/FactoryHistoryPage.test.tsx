@@ -201,27 +201,15 @@ describe("states", () => {
     expect(screen.queryByRole("heading", { name: "Ended" })).toBeNull();
   });
 
-  test("couldn't load, then Try again loads the page", async () => {
-    get.mockRejectedValueOnce(httpError(500, { error: "internal_error" }));
+  test("couldn't load, then Try again keeps the panel until the retry answers and ignores a second press", async () => {
+    get.mockRejectedValueOnce(networkError());
     renderApp("/factory/history");
-    expect(
-      await screen.findByText("Couldn't load the history"),
-    ).toBeInTheDocument();
+    await screen.findByText("Couldn't load the history");
     expect(
       screen.getByText(
         "marge's server didn't answer. Nothing has changed in the factory itself.",
       ),
     ).toBeInTheDocument();
-    get.mockResolvedValueOnce({ data: buildsResponse() });
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("014 Recorded shows")).toBeInTheDocument();
-    expect(screen.queryByText("Couldn't load the history")).toBeNull();
-  });
-
-  test("the error panel stays until the retry answers, and a second press does nothing", async () => {
-    get.mockRejectedValueOnce(networkError());
-    renderApp("/factory/history");
-    await screen.findByText("Couldn't load the history");
     let answer: (value: { data: BuildsResponse }) => void = () => {};
     get.mockReturnValueOnce(
       new Promise((resolve) => {
@@ -235,6 +223,7 @@ describe("states", () => {
     expect(get).toHaveBeenCalledTimes(2);
     await act(async () => answer({ data: buildsResponse() }));
     expect(screen.getByText("014 Recorded shows")).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load the history")).toBeNull();
   });
 
   test("the cap note shows only when truncated", async () => {

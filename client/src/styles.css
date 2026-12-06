@@ -1470,8 +1470,7 @@ button {
 }
 
 .pill--link:focus-visible {
-  outline: 2px solid var(--sun);
-  outline-offset: 2px;
+  outline-color: var(--sun);
 }
 
 .chip--abandoned {
@@ -1655,8 +1654,6 @@ button {
 
 .build-page__prs,
 .build-page__timeline {
-  display: flex;
-  flex-direction: column;
   min-width: 0;
 }
 
@@ -1705,7 +1702,6 @@ button {
 }
 
 .build-pr__link {
-  grid-column: 3;
   justify-self: end;
   color: var(--sky);
   font-size: 14px;
@@ -1719,8 +1715,7 @@ button {
 }
 
 .build-pr__link:focus-visible {
-  outline: 2px solid var(--sun);
-  outline-offset: 2px;
+  outline-color: var(--sun);
 }
 
 .build-pr__note {
