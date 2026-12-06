@@ -181,8 +181,8 @@ An address that isn't a factory repo, such as http://localhost:5180/factory/repo
 shows "Not a factory repo".
 
 With a production copy, these pages read **Not connected yet** until the factory machine sends repo checks in its
-report. Not in the sample data: a grid wider than the screen (about 15 requirements; add them to
-`catalog.requirements` in `scripts/demo-seed.json`), the out-of-date banner (as above, wait 3 minutes) and "Couldn't
+report. Not in the sample data: many requirements (add them to `catalog.requirements` in
+`scripts/demo-seed.json`: at 15 the columns shrink to 64 px and the headers wrap; past 15 the grid scrolls sideways), the out-of-date banner (as above, wait 3 minutes) and "Couldn't
 load the repos" (stop the server: `docker compose -p marge-demo -f docker-compose.demo.yml stop server`, then reload).
 
 ## Data
