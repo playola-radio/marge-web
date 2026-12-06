@@ -41,7 +41,7 @@ export default function RepoGrid({
   serverNow: string;
 }) {
   const navigate = useNavigate();
-  const minWidth = 280 + requirements.length * 64 + 120;
+  const minWidth = 340 + requirements.length * 64 + 170;
 
   return (
     <div className="repo-grid">
