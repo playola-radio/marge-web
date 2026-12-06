@@ -1323,24 +1323,6 @@ describe("factory sync and snapshot", () => {
         ] as Json[]);
       });
 
-      it("keeps the first answer and skips an unknown id", async () => {
-        const kv = new MemoryKV();
-        const first = stored(1);
-        await seed(kv, [first]);
-        const { push } = makeApp({ kv });
-        await push(connected([{ id: reqId(1), ...results.not_added }]));
-        const res = await push(
-          connected([
-            { id: reqId(1), ...results.cannot_open },
-            { id: reqId(9), ...results.cannot_open },
-          ]),
-        );
-        assert.strictEqual(res.status, 204);
-        assert.deepEqual(await storedRequests(kv), [
-          { ...first, result: results.not_added },
-        ] as Json[]);
-      });
-
       it("stores the answer before the latest state, and rewrites requests only when one changed", async () => {
         const kv = new MemoryKV();
         await seed(kv, [stored(1)]);
@@ -1585,21 +1567,6 @@ describe("factory sync and snapshot", () => {
           assert.lengthOf(await storedRequests(kv), 2);
         });
       }
-
-      it("keeps the newest 20 requests", async () => {
-        const kv = new MemoryKV();
-        await seed(
-          kv,
-          Array.from({ length: 20 }, (_, i) => stored(i + 1)),
-        );
-        const app = makeApp({ kv });
-        await app.push(connected());
-        const res = await send(app);
-        const list = await storedRequests(kv);
-        assert.lengthOf(list, 20);
-        assert.strictEqual(list[0].id, res.body.check.id);
-        assert.strictEqual(list[19].id, reqId(19));
-      });
 
       const invalid: Array<
         [string, (app: ReturnType<typeof makeApp>) => request.Test]

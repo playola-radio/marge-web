@@ -6,7 +6,7 @@ import { isRepoPart, type OnboardResult } from "../factorySync/index.js";
 
 export const ONBOARD_REQUESTS_KEY = "factory:onboard_requests";
 export const REQUESTS_TTL_SECONDS = 7 * 24 * 60 * 60;
-export const MAX_REQUESTS = 20;
+const MAX_REQUESTS = 20;
 export const NO_ANSWER_MS = 15 * 60 * 1000;
 
 export interface OnboardRequest {
@@ -17,9 +17,9 @@ export interface OnboardRequest {
   result: Omit<OnboardResult, "id"> | null;
 }
 
-export type CheckOutcome = "checking" | "no_answer" | OnboardResult["outcome"];
+type CheckOutcome = "checking" | "no_answer" | OnboardResult["outcome"];
 
-export type WaitingRequest = Omit<OnboardRequest, "result">;
+type WaitingRequest = Omit<OnboardRequest, "result">;
 
 /** The stored requests, newest first, less any sent more than 7 days before `now`. */
 export async function readRequests(
@@ -61,10 +61,7 @@ export function parseRepoAddress(address: unknown): string | null {
     const path = trimmed.replace(GITHUB_PREFIX, "").split(/[?#]/)[0];
     [owner, name] = path.split("/");
   } else {
-    const parts = trimmed
-      .replace(/\/$/, "")
-      .replace(/\.git$/, "")
-      .split("/");
+    const parts = trimmed.replace(/\/$/, "").split("/");
     if (parts.length !== 2) return null;
     [owner, name] = parts;
   }

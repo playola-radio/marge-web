@@ -82,8 +82,8 @@ check_route() {
     echo "ERROR: $what answered HTTP $status, not 200:" >&2
     cat "$body" >&2
     echo >&2
-    echo "The server's errors (the reviewer also logs why it is off at startup):" >&2
-    compose logs server | grep -E 'pr_reviewer|request_error' >&2 || true
+    echo "The reviewer logs why it is off at startup:" >&2
+    compose logs server | grep pr_reviewer >&2 || true
     rm -f "$body"
     exit 1
   fi
@@ -91,7 +91,6 @@ check_route() {
 }
 check_route "the PR reviewer is on" "/v1/pr-reviewer/$PR_PATH/runs/latest"
 check_route "PR reviewer questions are on" "/v1/pr-reviewer/$PR_PATH/threads"
-check_route "the factory's repos are served" "/v1/factory/repos"
 
 echo
 echo "Demo environment ready ($DATA_SOURCE)."

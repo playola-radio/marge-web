@@ -37,7 +37,6 @@ It starts Postgres, rebuilds the `marge_demo` database (from production or sampl
 website from the checked-out code, runs migrations, resets the PR reviewer's canned pull requests, waits until
 everything answers, then prints the URLs. It fails loudly if the PR reviewer or its questions are off (their
 endpoints answer 503): it checks both `GET …/pulls/42/runs/latest` and `GET …/pulls/42/threads` before it reports ready.
-It also checks that `GET /v1/factory/repos` answers 200 (design 006).
 First run takes about a minute (image builds); a re-run takes a few seconds. It is safe to re-run at any time;
 each run starts the database over.
 
@@ -157,29 +156,6 @@ isn't a build, such as http://localhost:5180/factory/builds/nope, shows "No such
 Not in the sample data: more than 100 ended builds (the cap note) and the out-of-date banner, which needs the
 factory's last report to be over 3 minutes old. For the banner, wait 3 minutes after `make demo-env` and reload
 History or a build in flight. Their exact behaviour is covered by the client's tests.
-
-### Repos and add requests (design 006, server only so far)
-
-The server keeps the factory's requirement list, each watched repo's checks and the add requests the Add repo form
-will send. No page calls these yet, and no outside service is involved: marge never calls the factory; the factory's
-push carries the answers and gets the waiting requests back. The sample push (`scripts/demo-seed.json`) carries no
-requirements yet, so `GET /v1/factory/repos` answers `requirements: null` and `repos: null` ("Not connected yet").
-To drive them with `curl`:
-
-```bash
-TOKEN=$(curl -fsS -X POST http://localhost:3030/v1/auth/dev-login | sed -n 's/.*"margeToken":"\([^"]*\)".*/\1/p')
-# 1. A push that carries requirements and repos (any body following ApiContract.md "The sync body (changed)").
-curl -sS -X POST http://localhost:3030/v1/factory/sync -H "Authorization: Bearer demo-factory-token" \
-  -H "Content-Type: application/json" --data-binary @<that body>.json -w '%{http_code}\n'   # 204: nothing waits
-# 2. An add request, as the form will send it: 201 and the check, "checking".
-curl -sS -X POST http://localhost:3030/v1/factory/repo-checks -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" -d '{"address":"github.com/playola-radio/quick-interview-editor","greptileInstalled":false}'
-# 3. The same push again: 200 {"onboardRequests":[…]}, oldest first, until each is answered or 15 minutes old.
-# 4. A push with "onboardResults": [{"id": "<check id>", "outcome": "cannot_open", "base": null, "baseSha": null,
-#    "checkedAt": null, "checks": [], "fixPrompt": null}] stores the answer (even after 15 minutes) and answers 204.
-curl -sS http://localhost:3030/v1/factory/repo-checks/<check id> -H "Authorization: Bearer $TOKEN"
-curl -sS http://localhost:3030/v1/factory/repos -H "Authorization: Bearer $TOKEN"
-```
 
 ## Data
 
