@@ -1613,7 +1613,6 @@ button {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-width: 0;
 }
 
 .build-page__title {
@@ -1672,7 +1671,6 @@ button {
 .build-pr-list {
   margin: 0;
   padding: 0;
-  overflow: hidden;
   border: 1px solid #ffffff14;
   border-radius: 8px;
   background: color-mix(in srgb, #ffffff 3%, var(--surface));
@@ -1695,10 +1693,6 @@ button {
   color: var(--cream);
   font-size: 14px;
   font-weight: 700;
-}
-
-.build-pr .pill {
-  justify-self: start;
 }
 
 .build-pr__link {

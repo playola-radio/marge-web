@@ -26,10 +26,6 @@ export function formatStarted(iso: string): string {
   return STARTED.format(new Date(iso));
 }
 
-export function formatDay(iso: string): string {
-  return DAY.format(new Date(iso));
-}
-
 export function formatTime(iso: string): string {
   return TIME.format(new Date(iso));
 }
@@ -56,8 +52,9 @@ type EventDay = { key: string; day: string; events: BuildEvent[] };
 export function groupByDay(events: BuildEvent[]): EventDay[] {
   const days: EventDay[] = [];
   for (const event of events) {
-    const day = formatDay(event.at);
-    const key = `${YEAR.format(new Date(event.at))} ${day}`;
+    const date = new Date(event.at);
+    const day = DAY.format(date);
+    const key = `${YEAR.format(date)} ${day}`;
     const last = days[days.length - 1];
     if (last && last.key === key) last.events.push(event);
     else days.push({ key, day, events: [event] });

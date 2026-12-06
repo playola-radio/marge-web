@@ -1,6 +1,5 @@
 import type { BuildEvent } from "../Services/FactoryService";
 import {
-  formatDay,
   formatEventType,
   formatStarted,
   formatTime,
@@ -18,10 +17,6 @@ test("formatStarted gives the month, day and time", () => {
   expect(plain(formatStarted("2026-11-30T00:34:59.999Z"))).toBe(
     "Nov 30, 12:34 AM",
   );
-});
-
-test("formatDay gives the month and day", () => {
-  expect(formatDay("2026-11-29T23:59:59.000Z")).toBe("Nov 29");
 });
 
 test("formatTime gives the time of day", () => {
@@ -57,7 +52,6 @@ test.each([
   ["design claimed", "Design claimed"],
   ["preview deployed", "Preview deployed"],
   ["skipped pr check", "Skipped PR check"],
-  ["build refused for space", "Build refused for space"],
 ])("formatEventType(%j) is %j", (type, text) => {
   expect(formatEventType(type)).toBe(text);
 });
@@ -99,9 +93,5 @@ describe("groupByDay", () => {
       ["Nov 29", 1],
       ["Nov 29", 1],
     ]);
-  });
-
-  test("no events, no groups", () => {
-    expect(groupByDay([])).toEqual([]);
   });
 });

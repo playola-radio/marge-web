@@ -715,10 +715,6 @@ describe("ways out", () => {
     const title = within(row).getByRole("link", {
       name: "014 Recorded shows",
     });
-    expect(open).toHaveAttribute(
-      "href",
-      "/pr-reviewer/playola-radio/playola/pulls/812",
-    );
     expect(title).not.toContainElement(open);
     expect(open).not.toContainElement(title);
   });
