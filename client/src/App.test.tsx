@@ -45,6 +45,12 @@ test("/factory signed in shows the factory overview", async () => {
   expect(await screen.findByText("Not connected yet")).toBeInTheDocument();
 });
 
+test("/factory/builds/<run> signed out goes to sign-in with redirectTo", () => {
+  renderApp("/factory/builds/abc");
+  expect(landingShown()).toBeInTheDocument();
+  expect(window.location.search).toBe("?redirectTo=%2Ffactory%2Fbuilds%2Fabc");
+});
+
 test("an expired stored token on /home shows the landing page", () => {
   localStorage.setItem("token", expiredToken());
   renderApp("/home");

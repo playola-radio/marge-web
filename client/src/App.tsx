@@ -12,6 +12,8 @@ import ProtectedRoute from "./Routes/ProtectedRoute";
 import LandingPage from "./Pages/LandingPage/LandingPage";
 import TitlePage from "./Pages/TitlePage/TitlePage";
 import FactoryPage from "./Pages/FactoryPage/FactoryPage";
+import FactoryHistoryPage from "./Pages/FactoryHistoryPage/FactoryHistoryPage";
+import FactoryBuildPage from "./Pages/FactoryBuildPage/FactoryBuildPage";
 import PrReviewerPage from "./Pages/PrReviewerPage/PrReviewerPage";
 
 function devUserRoute() {
@@ -66,6 +68,22 @@ export default function App({
           element={
             <ProtectedRoute>
               <FactoryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/factory/history"
+          element={
+            <ProtectedRoute>
+              <FactoryHistoryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/factory/builds/:runId"
+          element={
+            <ProtectedRoute>
+              <FactoryBuildPage />
             </ProtectedRoute>
           }
         />

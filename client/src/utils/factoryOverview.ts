@@ -2,7 +2,6 @@ import type {
   CatalogStatus,
   FactoryBuild,
   FactoryCatalog,
-  SnapshotResponse,
 } from "../Services/FactoryService";
 
 const ROLES = ["attention", "failure", "quiet", "active", "complete"];
@@ -80,7 +79,10 @@ export function ageMs(serverNow: string, at: string): number {
 
 export const OUT_OF_DATE_MS = 3 * 60 * 1000;
 
-export function isOutOfDate(response: SnapshotResponse): boolean {
+export function isOutOfDate(response: {
+  receivedAt: string | null;
+  serverNow: string;
+}): boolean {
   return (
     response.receivedAt !== null &&
     ageMs(response.serverNow, response.receivedAt) > OUT_OF_DATE_MS

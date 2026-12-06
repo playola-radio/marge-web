@@ -274,8 +274,6 @@ describe("isOutOfDate", () => {
   test("false when receivedAt is null", () => {
     expect(
       isOutOfDate({
-        catalog: null,
-        snapshot: null,
         receivedAt: null,
         serverNow: new Date(NOW).toISOString(),
       }),

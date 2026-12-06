@@ -126,6 +126,37 @@ docker-compose.demo.yml logs server | grep pr_reviewer_ask`).
 
 `make demo-env` resets all of this: the canned repositories, the git cache and the outage switch.
 
+## Software Factory
+
+Sign in at http://localhost:5180/dev-user, then:
+
+- **http://localhost:5180/factory**: the builds in flight from the latest report. Each row's title opens its build
+  page; the **History** link beside the heading opens History.
+- **http://localhost:5180/factory/history**: every build the factory has reported, in flight on top, ended below
+  (newest start first). Clicking a row opens the build; a pill with ↗ opens the pull request on GitHub in a new tab.
+- **`http://localhost:5180/factory/builds/<run>`**: one build: status, repo, start and how long it took, its pull
+  requests with their outcomes and links, and every event, newest first, grouped by day.
+
+With sample data, these builds are on History (the links go to real-looking GitHub addresses that may not exist):
+
+| Build                       | Shows                                                                                           | Run id                                 |
+| --------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 014 Recorded shows          | in flight, Needs you, with its reason; #806 merged, #812 opened                                 | `98093cbb-16c0-43a9-b026-cc9b1d91c47a` |
+| 004 Notify on pause         | in flight, No progress; refused for space partway                                               | `3f0e2a51-7b8c-4d2e-9a61-0c5d8e7f1b24` |
+| 004 Pr reviewer ask threads | Done; two merged pull requests with links                                                       | `c8a3393e-39cf-516b-aac6-3dcd077a2b66` |
+| 003 Pr reviewer read        | Abandoned; PR 1 merged with no stored link (Find on GitHub), PR 2 closed #25, PR 3 never opened | `0bedfdf7-4091-518f-a981-ad8912b3f373` |
+| 007 Voicetrack editor       | Abandoned; closed #398                                                                          | `6d6e34b3-3b79-5c62-bc5b-04b725e5b29f` |
+| 008 Show notes              | Done; opened with no stored link and no safe search: No link stored                             | `537ff7e7-970b-5ff2-ade9-ef7561a9bff2` |
+| 003 Space check             | No outcome, no pull requests (—)                                                                | `08bddfb1-d807-53e6-89ff-06e8be1c1ff7` |
+
+`012 Station search` (`e4e7a103-6d0a-5054-9df2-f518152f7fd1`) was only ever refused for space, so it is not on History,
+but http://localhost:5180/factory/builds/e4e7a103-6d0a-5054-9df2-f518152f7fd1 still opens its page. An address that
+isn't a build, such as http://localhost:5180/factory/builds/nope, shows "No such build".
+
+Not in the sample data: more than 100 ended builds (the cap note) and the out-of-date banner, which needs the
+factory's last report to be over 3 minutes old. For the banner, wait 3 minutes after `make demo-env` and reload
+History or a build in flight. Their exact behaviour is covered by the client's tests.
+
 ## Data
 
 **With `MARGE_PROD_DATABASE_URL` set: a read-only copy of production.** Render has no read replica for this
@@ -137,12 +168,12 @@ database (free plan), so the copy is read from the primary:
   is written to disk in the repo.
 - The relay's pending sign-in sessions in `kv_store` (sealed OAuth codes) are left out. Only the
   `factory:snapshot` row is copied and available through `GET /v1/factory/snapshot` after sign-in.
-  The `/factory` page is still a placeholder and does not display this data.
+  `/factory` shows the builds in that report; History and the build pages show the factory's events and reports.
 - Migrations then run on top, so a branch with a new migration demos against production data plus its change.
 
-**Without it: sample data.** After the server starts, the script sends `scripts/demo-seed.json` (the example
-push from design 002's ApiContract: two builds, one event, one report) through the real
-`POST /v1/factory/sync` endpoint.
+**Without it: sample data.** After the server starts, the script sends `scripts/demo-seed.json` through the real
+`POST /v1/factory/sync` endpoint: a report with two builds in flight, plus 84 events and 12 pull request reports
+that tell the story of those two and six earlier builds. See [Software Factory](#software-factory).
 
 Either way, sign-in uses the dev user (`/dev-user`, only on in development mode), so no Google account or
 allow-list is involved.
