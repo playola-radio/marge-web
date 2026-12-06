@@ -1,0 +1,125 @@
+import type {
+  Requirement,
+  RequirementCheck,
+  RepoChecks,
+  ReposResponse,
+  WatchedRepo,
+} from "../Services/FactoryService";
+import { ageMs, formatAge } from "./factoryOverview";
+
+export type Cell = "met" | "missing" | "notChecked";
+
+export type CheckItem = {
+  requirement: Requirement;
+  check: RequirementCheck | null;
+};
+
+export type CheckGroups = {
+  missing: CheckItem[];
+  met: CheckItem[];
+  notChecked: CheckItem[];
+};
+
+export type EndLabel = {
+  kind: "missing" | "notChecked" | "allMet";
+  count: number;
+  label: string;
+};
+
+export type ConnectedRepos = ReposResponse & {
+  requirements: Requirement[];
+  repos: WatchedRepo[];
+};
+
+export type NotConnectedRepos = ReposResponse &
+  ({ requirements: null } | { repos: null });
+
+/** A `ReposResponse` (it is assignable to this) split so `isNotConnected` narrows both ways. */
+export type ReposData = ConnectedRepos | NotConnectedRepos;
+
+function checkOf(
+  checks: RepoChecks,
+  requirementId: string,
+): RequirementCheck | undefined {
+  return checks.checks.find((check) => check.requirementId === requirementId);
+}
+
+export function cellOf(checks: RepoChecks, requirementId: string): Cell {
+  const check = checkOf(checks, requirementId);
+  if (!check) return "notChecked";
+  return check.status === "pass" ? "met" : "missing";
+}
+
+export function groupChecks(
+  checks: RepoChecks,
+  requirements: Requirement[],
+): CheckGroups {
+  const groups: CheckGroups = { missing: [], met: [], notChecked: [] };
+  for (const requirement of requirements) {
+    const check = checkOf(checks, requirement.id) ?? null;
+    const cell = cellOf(checks, requirement.id);
+    groups[cell].push({ requirement, check });
+  }
+  return groups;
+}
+
+export function endLabelOf(
+  checks: RepoChecks,
+  requirements: Requirement[],
+): EndLabel {
+  const cells = requirements.map((requirement) =>
+    cellOf(checks, requirement.id),
+  );
+  const missing = cells.filter((cell) => cell === "missing").length;
+  if (missing > 0) {
+    return { kind: "missing", count: missing, label: `${missing} missing` };
+  }
+  if (cells.includes("notChecked")) {
+    return { kind: "notChecked", count: 0, label: "Not checked yet" };
+  }
+  return { kind: "allMet", count: 0, label: "All met" };
+}
+
+export function countLine(
+  repos: WatchedRepo[],
+  requirements: Requirement[],
+): { allMet: number; missing: number; requirements: string } {
+  const kinds = repos.map((repo) => endLabelOf(repo, requirements).kind);
+  const n = requirements.length;
+  return {
+    allMet: kinds.filter((kind) => kind === "allMet").length,
+    missing: kinds.filter((kind) => kind === "missing").length,
+    requirements: n === 1 ? "1 requirement" : `${n} requirements`,
+  };
+}
+
+export function checkedLine(checks: RepoChecks, serverNow: string): string {
+  const when =
+    checks.checkedAt === null
+      ? "not checked yet"
+      : `checked ${formatAge(ageMs(serverNow, checks.checkedAt))} ago`;
+  return `base ${checks.base} · ${when}`;
+}
+
+export function detailLine(checks: RepoChecks, serverNow: string): string {
+  const line = checkedLine(checks, serverNow);
+  return checks.checkedAt !== null && checks.baseSha !== null
+    ? `${line} at ${checks.baseSha.slice(0, 7)}`
+    : line;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function formatDaysAge(ms: number): string {
+  if (ms < DAY_MS) return formatAge(ms);
+  const days = Math.floor(ms / DAY_MS);
+  return days === 1 ? "1 day" : `${days} days`;
+}
+
+export function githubUrl(repo: string): string {
+  return `https://github.com/${repo}`;
+}
+
+export function isNotConnected(data: ReposData): data is NotConnectedRepos {
+  return data.requirements === null || data.repos === null;
+}
