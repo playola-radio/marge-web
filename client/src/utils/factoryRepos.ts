@@ -133,3 +133,23 @@ export function kindOf(requirement: Requirement, short = false): string {
   if (requirement.scope === "github") return "GitHub · you fix";
   return short ? "In repo · prompt" : "In repo · prompt fixes";
 }
+
+/** The content width Repos lays its grid out for (1440 px less the page's padding). */
+const GRID_ROOM = 1360;
+const MIN_REQUIREMENT_COLUMN = 64;
+
+/**
+ * The grid's repo and end column widths and its minimum width. The drawn 340 px and 170 px columns while
+ * they leave every requirement 64 px in 1360 px; otherwise 280 px and 120 px, past which the grid scrolls.
+ */
+export function gridColumns(requirementCount: number): {
+  repo: number;
+  end: number;
+  minWidth: number;
+} {
+  const columns = requirementCount * MIN_REQUIREMENT_COLUMN;
+  const roomy = 340 + columns + 170 <= GRID_ROOM;
+  const repo = roomy ? 340 : 280;
+  const end = roomy ? 170 : 120;
+  return { repo, end, minWidth: repo + columns + end };
+}

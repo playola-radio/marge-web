@@ -11,6 +11,7 @@ import {
   endLabelOf,
   formatDaysAge,
   githubUrl,
+  gridColumns,
   groupChecks,
   isNotConnected,
   kindOf,
@@ -176,4 +177,20 @@ test("repoPath is the repo's page", () => {
   expect(repoPath("playola-radio/playola")).toBe(
     "/factory/repos/playola-radio/playola",
   );
+});
+
+describe("gridColumns", () => {
+  it("uses the drawn 340 px repo and 170 px end columns while they fit in 1360 px", () => {
+    expect(gridColumns(6)).toEqual({ repo: 340, end: 170, minWidth: 894 });
+    expect(gridColumns(13)).toEqual({ repo: 340, end: 170, minWidth: 1342 });
+  });
+
+  it("narrows to a 280 px repo and 120 px end column so 15 requirements fit at 64 px each", () => {
+    expect(gridColumns(14)).toEqual({ repo: 280, end: 120, minWidth: 1296 });
+    expect(gridColumns(15)).toEqual({ repo: 280, end: 120, minWidth: 1360 });
+  });
+
+  it("is wider than 1360 px past 15, so the grid scrolls", () => {
+    expect(gridColumns(16).minWidth).toBe(1424);
+  });
 });

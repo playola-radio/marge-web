@@ -5,6 +5,7 @@ import {
   cellOf,
   checkedLine,
   endLabelOf,
+  gridColumns,
   kindOf,
   repoPath,
   type Cell,
@@ -41,18 +42,21 @@ export default function RepoGrid({
   serverNow: string;
 }) {
   const navigate = useNavigate();
-  const minWidth = 340 + requirements.length * 64 + 170;
+  const columns = gridColumns(requirements.length);
 
   return (
     <div className="repo-grid">
       <div className="repo-grid__scroll">
-        <table className="repo-grid__table" style={{ minWidth }}>
+        <table
+          className="repo-grid__table"
+          style={{ minWidth: columns.minWidth }}
+        >
           <colgroup>
-            <col className="repo-grid__col-repo" />
+            <col style={{ width: columns.repo }} />
             {requirements.map((requirement) => (
               <col key={requirement.id} />
             ))}
-            <col className="repo-grid__col-end" />
+            <col style={{ width: columns.end }} />
           </colgroup>
           <thead>
             <tr>

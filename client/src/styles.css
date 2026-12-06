@@ -1959,14 +1959,6 @@ button {
   margin: -6px 0;
 }
 
-.repo-grid__col-repo {
-  width: 340px;
-}
-
-.repo-grid__col-end {
-  width: 170px;
-}
-
 .repo-grid__table th,
 .repo-grid__table td {
   padding: 0;
@@ -1999,7 +1991,8 @@ button {
 .repo-grid__head-title,
 .repo-grid__head-kind {
   display: block;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 .repo-grid__head-title {

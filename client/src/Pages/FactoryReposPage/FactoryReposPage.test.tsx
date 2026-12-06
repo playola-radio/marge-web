@@ -181,6 +181,22 @@ describe("grid", () => {
       "MetMissing–Not checked yet",
     );
   });
+  test("15 requirements fit 1360 px at 64 px each; more make the grid wider so it scrolls", async () => {
+    const many = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        id: `r${i}`,
+        title: `Requirement ${i}`,
+        description: "A requirement.",
+        scope: "repo" as const,
+      }));
+    const { unmount } = await renderLoaded(
+      reposResponse({ requirements: many(15) }),
+    );
+    expect(grid().style.minWidth).toBe("1360px");
+    unmount();
+    await renderLoaded(reposResponse({ requirements: many(16) }));
+    expect(grid().style.minWidth).toBe("1424px");
+  });
 });
 
 describe("links", () => {
