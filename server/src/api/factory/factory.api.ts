@@ -104,6 +104,21 @@ export const bodyErrors: ErrorRequestHandler = (err, _req, res, next) => {
   next(err);
 };
 
+// The shared JSON parser runs before the route, so a body it cannot read lands here.
+export const repoCheckBodyErrors: ErrorRequestHandler = (
+  err,
+  _req,
+  res,
+  next,
+) => {
+  const type = (err as { type?: unknown } | null)?.type;
+  if (type === "entity.parse.failed") {
+    res.status(400).json({ error: "invalid_address" });
+    return;
+  }
+  next(err);
+};
+
 async function readStored(deps: AppDeps): Promise<StoredSnapshot | null> {
   const row = await deps.kv.get(FACTORY_SNAPSHOT_KEY);
   return row ? (JSON.parse(row) as StoredSnapshot) : null;

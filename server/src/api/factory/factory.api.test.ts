@@ -1587,6 +1587,22 @@ describe("factory sync and snapshot", () => {
           (app) => app.post("repo-checks", { address: "owner/name" }),
         ],
         ['greptileInstalled: "yes"', (app) => send(app, "owner/name", "yes")],
+        [
+          "malformed JSON",
+          (app) =>
+            app
+              .post("repo-checks")
+              .set("Content-Type", "application/json")
+              .send('{"address":'),
+        ],
+        [
+          "a JSON null body",
+          (app) =>
+            app
+              .post("repo-checks")
+              .set("Content-Type", "application/json")
+              .send("null"),
+        ],
       ];
       for (const [name, call] of invalid) {
         it(`answers 400 invalid_address to ${name}, storing nothing`, async () => {
