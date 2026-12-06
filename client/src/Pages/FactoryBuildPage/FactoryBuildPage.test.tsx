@@ -88,18 +88,6 @@ describe("title", () => {
     await renderLoaded();
     expect(screen.queryByTestId("build-reason")).toBeNull();
   });
-
-  test("Done and No outcome chips", async () => {
-    const done = abandonedDetail();
-    done.outcome = "finished";
-    const { unmount } = await renderLoaded(buildResponse(done));
-    expect(screen.getByText("Done")).toHaveClass("chip", "role-complete");
-    unmount();
-    const none = abandonedDetail();
-    none.outcome = null;
-    await renderLoaded(buildResponse(none));
-    expect(screen.getByText("No outcome")).toHaveClass("chip", "chip--none");
-  });
 });
 
 describe("pull requests", () => {

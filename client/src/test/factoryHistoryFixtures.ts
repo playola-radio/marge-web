@@ -77,7 +77,7 @@ const askThreads = (): BuildSummary => ({
   ],
 });
 
-export const readAbandoned = (): BuildSummary => ({
+const readAbandoned = (): BuildSummary => ({
   runId: READ_ABANDONED,
   repo: "playola-radio/marge-web",
   title: "003 Pr reviewer read",

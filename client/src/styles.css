@@ -1137,6 +1137,14 @@ button {
     position: relative;
   }
 
+  .factory__title {
+    column-gap: 14px;
+  }
+
+  .factory__history-link {
+    font-size: 14px;
+  }
+
   .factory__body:has(.overview__summary) .factory__title {
     margin-bottom: -12px;
   }
@@ -1156,7 +1164,7 @@ button {
     position: absolute;
     top: 30px;
     right: 20px;
-    max-width: calc(100% - 288px);
+    max-width: calc(100% - 320px);
     font-size: 14px;
     line-height: 16px;
     text-align: right;

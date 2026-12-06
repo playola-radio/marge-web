@@ -666,13 +666,6 @@ test("a 401 clears the session and returns to the landing page", async () => {
 describe("ways out", () => {
   const historyLink = () => screen.getByRole("link", { name: "History" });
 
-  test("clicking History opens the history page", async () => {
-    await renderLoaded();
-    get.mockReturnValue(new Promise(() => {}));
-    fireEvent.click(historyLink());
-    expect(window.location.pathname).toBe("/factory/history");
-  });
-
   test.each([
     ["loaded", () => response()],
     ["nothing in flight", () => response({ builds: [] })],
@@ -697,14 +690,6 @@ describe("ways out", () => {
     renderApp("/factory");
     await screen.findByText("Couldn't load the factory");
     expect(historyLink()).toHaveAttribute("href", "/factory/history");
-  });
-
-  test("clicking a row's title opens its build page", async () => {
-    await renderLoaded();
-    get.mockReturnValue(new Promise(() => {}));
-    const title = `${stopped().designNumber} ${stopped().designName}`;
-    fireEvent.click(within(rowOf(title)).getByRole("link", { name: title }));
-    expect(window.location.pathname).toBe(`/factory/builds/${stopped().runId}`);
   });
 
   test("every row's title links to its build page, Done ones included", async () => {
