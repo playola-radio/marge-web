@@ -123,3 +123,13 @@ export function githubUrl(repo: string): string {
 export function isNotConnected(data: ReposData): data is NotConnectedRepos {
   return data.requirements === null || data.repos === null;
 }
+
+export function repoPath(repo: string): string {
+  return `/factory/repos/${repo}`;
+}
+
+/** "GitHub · you fix", or for an in-repo requirement "In repo · prompt fixes" ("In repo · prompt" in a grid header). */
+export function kindOf(requirement: Requirement, short = false): string {
+  if (requirement.scope === "github") return "GitHub · you fix";
+  return short ? "In repo · prompt" : "In repo · prompt fixes";
+}

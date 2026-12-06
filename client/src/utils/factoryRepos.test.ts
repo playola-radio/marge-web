@@ -13,6 +13,8 @@ import {
   githubUrl,
   groupChecks,
   isNotConnected,
+  kindOf,
+  repoPath,
 } from "./factoryRepos";
 
 const NOW = "2026-12-03T18:42:43.000Z";
@@ -162,4 +164,16 @@ test("isNotConnected is true while requirements or repos are missing", () => {
   );
   expect(isNotConnected({ ...base, requirements, repos: null })).toBe(true);
   expect(isNotConnected({ ...base, requirements, repos: [] })).toBe(false);
+});
+
+test("kindOf names who fixes a requirement, shorter in a grid header", () => {
+  expect(kindOf(requirements[0])).toBe("GitHub · you fix");
+  expect(kindOf(requirements[1])).toBe("In repo · prompt fixes");
+  expect(kindOf(requirements[1], true)).toBe("In repo · prompt");
+});
+
+test("repoPath is the repo's page", () => {
+  expect(repoPath("playola-radio/playola")).toBe(
+    "/factory/repos/playola-radio/playola",
+  );
 });

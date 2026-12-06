@@ -13,6 +13,9 @@ export default function FactoryPage() {
           <Link className="factory__history-link" to="/factory/history">
             History
           </Link>
+          <Link className="factory__history-link" to="/factory/repos">
+            Repos
+          </Link>
         </div>
         <FactoryOverview {...useFactorySnapshot()} />
       </main>

@@ -14,6 +14,8 @@ import TitlePage from "./Pages/TitlePage/TitlePage";
 import FactoryPage from "./Pages/FactoryPage/FactoryPage";
 import FactoryHistoryPage from "./Pages/FactoryHistoryPage/FactoryHistoryPage";
 import FactoryBuildPage from "./Pages/FactoryBuildPage/FactoryBuildPage";
+import FactoryReposPage from "./Pages/FactoryReposPage/FactoryReposPage";
+import FactoryRepoPage from "./Pages/FactoryRepoPage/FactoryRepoPage";
 import PrReviewerPage from "./Pages/PrReviewerPage/PrReviewerPage";
 
 function devUserRoute() {
@@ -84,6 +86,22 @@ export default function App({
           element={
             <ProtectedRoute>
               <FactoryBuildPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/factory/repos"
+          element={
+            <ProtectedRoute>
+              <FactoryReposPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/factory/repos/:owner/:name"
+          element={
+            <ProtectedRoute>
+              <FactoryRepoPage />
             </ProtectedRoute>
           }
         />

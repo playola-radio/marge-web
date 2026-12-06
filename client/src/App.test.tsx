@@ -11,6 +11,13 @@ vi.mock("./Services/FactoryService", () => ({
     receivedAt: null,
     serverNow: "2026-11-21T18:43:02.000Z",
   }),
+  fetchRepos: vi.fn().mockResolvedValue({
+    requirements: [],
+    repos: [],
+    recentChecks: [],
+    receivedAt: "2026-11-21T18:43:00.000Z",
+    serverNow: "2026-11-21T18:43:02.000Z",
+  }),
 }));
 
 beforeEach(() => localStorage.clear());
@@ -43,6 +50,18 @@ test("/factory signed in shows the factory overview", async () => {
   saveSession(makeToken());
   renderApp("/factory");
   expect(await screen.findByText("Not connected yet")).toBeInTheDocument();
+});
+
+test("/factory/repos signed in shows the repos page", async () => {
+  saveSession(makeToken());
+  renderApp("/factory/repos");
+  expect(await screen.findByText("No factory repos yet")).toBeInTheDocument();
+});
+
+test("/factory/repos/<owner>/<name> signed in shows that repo's page", async () => {
+  saveSession(makeToken());
+  renderApp("/factory/repos/playola-radio/old-station-app");
+  expect(await screen.findByText("Not a factory repo")).toBeInTheDocument();
 });
 
 test("/factory/builds/<run> signed out goes to sign-in with redirectTo", () => {
