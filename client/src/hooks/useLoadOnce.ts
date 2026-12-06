@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { clearSession } from "../utils/session";
 
-export type LoadOnceState<T> =
+type LoadOnceState<T> =
   | { kind: "loading" }
   | { kind: "error" }
   | { kind: "notFound" }
@@ -63,7 +63,7 @@ export function useLoadOnce<T>(load: () => Promise<T>): {
 
   const retry = useCallback(() => {
     // One retry at a time; the page keeps what it shows until it answers.
-    if (retrying.current !== null && retrying.current === latest.current) {
+    if (retrying.current === latest.current) {
       return;
     }
     latest.current += 1;

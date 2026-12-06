@@ -158,14 +158,8 @@ describe("links", () => {
       (_c, el) =>
         el?.textContent === "PR 3, not opened" && el.classList.contains("pill"),
     );
+    expect(never.tagName).toBe("SPAN");
     expect(never).toHaveClass("pill--not-opened");
-  });
-
-  test("a pill without a link is not a link", async () => {
-    await renderLoaded();
-    const row = rowOf("003 Pr reviewer read");
-    expect(within(row).getAllByRole("link")).toHaveLength(2);
-    expect(within(row).queryByRole("link", { name: /PR 1/ })).toBeNull();
   });
 
   test("ended builds show Done, Abandoned or No outcome", async () => {
@@ -261,19 +255,12 @@ describe("states", () => {
     ["exactly 3 minutes", receivedAgo(3 * MIN), false],
     ["no report", null, false],
   ])("with %s the banner shows: %s", async (_l, at, shown) => {
-    await renderLoaded(buildsResponse({ snapshotReceivedAt: at }));
+    const { container } = await renderLoaded(
+      buildsResponse({ snapshotReceivedAt: at }),
+    );
     expect(
       screen.queryByText("The factory machine hasn't reported for 3 min."),
     ).toEqual(shown ? expect.anything() : null);
-  });
-
-  test("out of date dims nothing", async () => {
-    const { container } = await renderLoaded(
-      buildsResponse({ snapshotReceivedAt: receivedAgo(14 * MIN) }),
-    );
-    expect(
-      screen.getByText("The factory machine hasn't reported for 14 min."),
-    ).toBeInTheDocument();
     expect(container.querySelector("[class*='dimmed']")).toBeNull();
   });
 

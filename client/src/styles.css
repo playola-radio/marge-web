@@ -776,7 +776,6 @@ button {
   position: absolute;
   inset: 0;
   z-index: 1;
-  border-radius: inherit;
 }
 
 .build-row__link:focus-visible,
@@ -1304,7 +1303,6 @@ button {
 }
 
 .history__subtitle {
-  margin: 0;
   color: var(--text-lede);
   font-size: 14px;
 }
@@ -1338,10 +1336,8 @@ button {
 .history__group {
   margin: 4px 0 0;
   color: var(--text-lede);
-  font-family: var(--font-body);
   font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0;
 }
 
 .history-list {
@@ -1638,14 +1634,12 @@ button {
 }
 
 .build-page__meta {
-  margin: 0;
   color: var(--text-muted);
   font-size: 14px;
   overflow-wrap: anywhere;
 }
 
 .build-page__reason {
-  margin: 0;
   color: var(--cream);
   font-size: 15px;
   overflow-wrap: anywhere;
@@ -1669,14 +1663,11 @@ button {
 .build-page__section {
   margin: 0 0 10px;
   color: var(--text-lede);
-  font-family: var(--font-body);
   font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0;
 }
 
 .build-page__empty {
-  margin: 0;
   color: var(--text-muted);
   font-size: 14px;
 }
@@ -1747,10 +1738,8 @@ button {
   padding-bottom: 4px;
   border-bottom: 1px solid var(--hairline);
   color: var(--cream);
-  font-family: var(--font-body);
   font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0;
 }
 
 .timeline-day__events {

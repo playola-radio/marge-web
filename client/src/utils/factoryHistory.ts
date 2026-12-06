@@ -50,7 +50,7 @@ export function formatEventType(type: string): string {
   return capitalised.replace(/\bpr\b/gi, "PR");
 }
 
-export type EventDay = { key: string; day: string; events: BuildEvent[] };
+type EventDay = { key: string; day: string; events: BuildEvent[] };
 
 /** Consecutive events on the same local day (and year), in the order sent. */
 export function groupByDay(events: BuildEvent[]): EventDay[] {

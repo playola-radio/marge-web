@@ -63,6 +63,7 @@ describe("title", () => {
     expect(meta()).toBe(
       "playola-radio/marge-web · Started Nov 23, 12:32 PM · Took 22 h 48 min",
     );
+    expect(screen.queryByTestId("build-reason")).toBeNull();
   });
 
   test("a build in flight shows so far without Took, and its reason", async () => {
@@ -71,7 +72,6 @@ describe("title", () => {
     expect(meta()).toBe(
       "playola-radio/playola · Started Nov 29, 2:24 PM · 14 h 8 min so far",
     );
-    expect(meta()).not.toContain("Took");
     expect(
       screen.getByText("Reviews answered. Ready for you to merge."),
     ).toBeInTheDocument();
@@ -81,11 +81,6 @@ describe("title", () => {
     const build = needsYouDetail();
     build.live = { label: "Running", role: "active", reason: "" };
     await renderLoaded(buildResponse(build));
-    expect(screen.queryByTestId("build-reason")).toBeNull();
-  });
-
-  test("an ended build has no reason", async () => {
-    await renderLoaded();
     expect(screen.queryByTestId("build-reason")).toBeNull();
   });
 });
