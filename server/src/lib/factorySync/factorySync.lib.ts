@@ -8,10 +8,53 @@ export interface FactoryStatus {
   [extra: string]: unknown;
 }
 
+export interface FactoryRequirement {
+  id: string;
+  title: string;
+  description: string;
+  scope: "repo" | "github";
+}
+
 export interface FactoryCatalog {
   statuses: FactoryStatus[];
+  requirements?: FactoryRequirement[];
   [extra: string]: unknown;
 }
+
+export interface RequirementStep {
+  title: string;
+  text: string;
+  linkLabel: string;
+  url: string;
+}
+
+export interface RequirementCheck {
+  requirementId: string;
+  status: "pass" | "fail";
+  detail: string | null;
+  step: RequirementStep | null;
+}
+
+export interface RepoChecks {
+  base: string;
+  baseSha: string | null;
+  checkedAt: string | null;
+  checks: RequirementCheck[];
+  fixPrompt: string | null;
+}
+
+export type WatchedRepo = RepoChecks & { repo: string };
+
+/** The factory's answer to an add request; every check field is null on `cannot_open`. */
+export type OnboardResult = {
+  id: string;
+  outcome: "added" | "not_added" | "cannot_open";
+  base: string | null;
+  baseSha: string | null;
+  checkedAt: string | null;
+  checks: RequirementCheck[];
+  fixPrompt: string | null;
+};
 
 export interface FactoryBuild {
   runId: string;
@@ -35,6 +78,7 @@ export interface FactoryBuild {
 export interface FactorySnapshot {
   builds: FactoryBuild[];
   counts: { upNext: number; planNotFinished: number; done: number };
+  repos?: WatchedRepo[];
   [extra: string]: unknown;
 }
 
@@ -62,6 +106,7 @@ export interface SyncBody {
   snapshot: FactorySnapshot;
   events: FactoryEvent[];
   artifacts: FactoryArtifact[];
+  onboardResults: OnboardResult[];
 }
 
 export const FACTORY_SNAPSHOT_KEY = "factory:snapshot";
@@ -70,6 +115,8 @@ export const FACTORY_SNAPSHOT_TTL_SECONDS = 365 * 24 * 60 * 60;
 const UTC_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const STATUS_KEY = /^[a-z][a-z0-9_]{0,39}$/;
+const BASE_SHA = /^[0-9a-f]{7,40}$/;
+export const REPO_PART = /^[A-Za-z0-9_.-]{1,100}$/;
 const DESIGN_NUMBER = /^\d{3}$/;
 const MAX_ARTIFACT_BODY_BYTES = 262144;
 
@@ -90,7 +137,7 @@ export function isUuid(value: unknown): value is string {
 
 type Obj = Record<string, unknown>;
 
-function isPlainObject(value: unknown): value is Obj {
+export function isPlainObject(value: unknown): value is Obj {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -231,6 +278,137 @@ function parseEvents(
   return allUnique(parsed.map((e) => e.id)) ? parsed : null;
 }
 
+/** One part of `owner/name`: GitHub's characters, and never `.` or `..`. */
+export function isRepoPart(value: string): boolean {
+  return REPO_PART.test(value) && value !== "." && value !== "..";
+}
+
+/** `owner/name`: exactly one `/`, both parts valid repo parts. */
+export function isRepo(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const parts = value.split("/");
+  return parts.length === 2 && parts.every(isRepoPart);
+}
+
+function isRequirements(list: unknown): list is FactoryRequirement[] {
+  if (!isArray(list, 1, 30)) return false;
+  const valid = list.every(
+    (r) =>
+      isPlainObject(r) &&
+      typeof r.id === "string" &&
+      STATUS_KEY.test(r.id) &&
+      isText(r.title, 40) &&
+      isText(r.description, 300) &&
+      (r.scope === "repo" || r.scope === "github"),
+  );
+  return valid && allUnique(list.map((r) => (r as Obj).id));
+}
+
+function isStep(step: unknown): boolean {
+  return (
+    isPlainObject(step) &&
+    isText(step.title, 80) &&
+    isText(step.text, 400) &&
+    isText(step.linkLabel, 40) &&
+    typeof step.url === "string" &&
+    step.url.startsWith("https://") &&
+    step.url.length <= 500
+  );
+}
+
+type Scopes = Map<string, FactoryRequirement["scope"]>;
+
+function isCheck(check: unknown, scopes: Scopes): check is RequirementCheck {
+  if (!isPlainObject(check)) return false;
+  const { requirementId, status, detail, step } = check;
+  if (typeof requirementId !== "string" || !scopes.has(requirementId))
+    return false;
+  if (status !== "pass" && status !== "fail") return false;
+  const detailOk =
+    detail === null
+      ? status === "pass"
+      : typeof detail === "string" && detail.length <= 300;
+  if (!detailOk) return false;
+  const needsStep = status === "fail" && scopes.get(requirementId) === "github";
+  return needsStep ? isStep(step) : step === null;
+}
+
+/**
+ * One repo's checks, as `snapshot.repos` and the answers carry them. With
+ * `allowNull`, `baseSha` and `checkedAt` may be `null` (a repo not checked yet).
+ */
+function isRepoChecks(
+  value: unknown,
+  requirements: FactoryRequirement[],
+  { allowNull }: { allowNull: boolean },
+): value is RepoChecks {
+  if (!isPlainObject(value)) return false;
+  const { base, baseSha, checkedAt, checks, fixPrompt } = value;
+  if (!isText(base, 200)) return false;
+  const shaOk =
+    (allowNull && baseSha === null) ||
+    (typeof baseSha === "string" && BASE_SHA.test(baseSha));
+  const timeOk = (allowNull && checkedAt === null) || isUtcTime(checkedAt);
+  if (!shaOk || !timeOk) return false;
+  const scopes: Scopes = new Map(requirements.map((r) => [r.id, r.scope]));
+  if (!isArray(checks, 0, 30) || !checks.every((c) => isCheck(c, scopes)))
+    return false;
+  if (!allUnique(checks.map((c) => c.requirementId))) return false;
+  const repoFails = checks.some(
+    (c) => c.status === "fail" && scopes.get(c.requirementId) === "repo",
+  );
+  return repoFails ? isText(fixPrompt, 16384) : fixPrompt === null;
+}
+
+function isRepos(
+  repos: unknown,
+  requirements: FactoryRequirement[],
+): repos is WatchedRepo[] {
+  if (!isArray(repos, 0, 50)) return false;
+  const valid = repos.every(
+    (r) =>
+      isPlainObject(r) &&
+      isRepo(r.repo) &&
+      isRepoChecks(r, requirements, { allowNull: true }),
+  );
+  return valid && allUnique(repos.map((r) => (r as Obj).repo));
+}
+
+function isOnboardResult(
+  value: unknown,
+  requirements: FactoryRequirement[],
+): value is OnboardResult {
+  if (!isPlainObject(value) || !isUuid(value.id)) return false;
+  const { outcome } = value;
+  if (outcome === "cannot_open") {
+    return (
+      value.base === null &&
+      value.baseSha === null &&
+      value.checkedAt === null &&
+      value.fixPrompt === null &&
+      isArray(value.checks, 0, 0)
+    );
+  }
+  if (outcome !== "added" && outcome !== "not_added") return false;
+  if (!isRepoChecks(value, requirements, { allowNull: false })) return false;
+  // Unique and each one known, so as many checks as requirements is one each.
+  if (value.checks.length !== requirements.length) return false;
+  const fails = value.checks.filter((c) => c.status === "fail").length;
+  return outcome === "added" ? fails === 0 : fails > 0;
+}
+
+function parseOnboardResults(
+  results: unknown,
+  requirements: FactoryRequirement[] | undefined,
+): OnboardResult[] | null {
+  if (results === undefined) return [];
+  if (!isArray(results, 0, 20)) return null;
+  if (!results.length) return [];
+  if (!requirements) return null;
+  if (!results.every((r) => isOnboardResult(r, requirements))) return null;
+  return allUnique(results.map((r) => r.id)) ? results : null;
+}
+
 /**
  * Checks a sync body against every rule in ApiContract.md. Returns `null` when
  * any rule breaks. `catalog` and `snapshot` are kept exactly as sent (unknown
@@ -240,9 +418,21 @@ export function parseSync(body: unknown): SyncBody | null {
   if (!isPlainObject(body)) return null;
   const { catalog, snapshot } = body;
   if (!isCatalog(catalog) || !isSnapshot(snapshot, catalog)) return null;
+  // The requirement list and the repos' checks come together, or not at all.
+  const { requirements } = catalog;
+  if (requirements === undefined) {
+    if (snapshot.repos !== undefined) return null;
+  } else if (
+    !isRequirements(requirements) ||
+    !isRepos(snapshot.repos, requirements)
+  ) {
+    return null;
+  }
+  const onboardResults = parseOnboardResults(body.onboardResults, requirements);
+  if (!onboardResults) return null;
   const artifacts = parseArtifacts(body.artifacts);
   if (!artifacts) return null;
   const events = parseEvents(body.events, new Set(artifacts.map((a) => a.id)));
   if (!events) return null;
-  return { catalog, snapshot, events, artifacts };
+  return { catalog, snapshot, events, artifacts, onboardResults };
 }
