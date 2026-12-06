@@ -1,12 +1,24 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { type ErrorRequestHandler, type RequestHandler } from "express";
 import type { AppDeps } from "../../app.js";
 import {
   FACTORY_SNAPSHOT_KEY,
   FACTORY_SNAPSHOT_TTL_SECONDS,
+  isPlainObject,
   isUuid,
   parseSync,
 } from "../../lib/factorySync/index.js";
+import {
+  applyAnswers,
+  findWaiting,
+  missingOf,
+  outcomeOf,
+  parseRepoAddress,
+  readRequests,
+  waitingRequests,
+  writeRequests,
+  type OnboardRequest,
+} from "../../lib/repoChecks/index.js";
 import type { RunEvent } from "../../lib/factoryHistory/index.js";
 import {
   describeRun,
@@ -52,9 +64,15 @@ export function sync(deps: AppDeps): RequestHandler {
       return;
     }
     try {
-      // History first, then the latest state; a failure partway answers 500
-      // and the factory's resend finishes the job (already-stored ids are skipped).
+      // History, then the answers to add requests, then the latest state; a
+      // failure partway answers 500 and the factory's resend finishes the job
+      // (already-stored ids and already-answered requests are skipped).
       await deps.factoryHistory.record(parsed.artifacts, parsed.events);
+      const now = Date.now();
+      const requests = await readRequests(deps.kv, now);
+      if (applyAnswers(requests, parsed.onboardResults)) {
+        await writeRequests(deps.kv, requests);
+      }
       await deps.kv.put(
         FACTORY_SNAPSHOT_KEY,
         JSON.stringify({
@@ -64,7 +82,9 @@ export function sync(deps: AppDeps): RequestHandler {
         }),
         FACTORY_SNAPSHOT_TTL_SECONDS,
       );
-      res.status(204).end();
+      const onboardRequests = waitingRequests(requests, now);
+      if (onboardRequests.length) res.json({ onboardRequests });
+      else res.status(204).end();
     } catch (err) {
       next(err);
     }
@@ -202,6 +222,124 @@ export function getBuild(deps: AppDeps): RequestHandler {
         serverNow: new Date().toISOString(),
       };
       res.json(body);
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+/** The Repos pages' read: the factory's requirements, its repos' checks and recent add requests. */
+export function listRepos(deps: AppDeps): RequestHandler {
+  return async (_req, res, next) => {
+    try {
+      const stored = await readStored(deps);
+      const now = Date.now();
+      const requests = await readRequests(deps.kv, now);
+      res.json({
+        requirements: stored?.catalog.requirements ?? null,
+        repos: stored?.snapshot.repos ?? null,
+        recentChecks: requests.map((request) => ({
+          id: request.id,
+          repo: request.repo,
+          sentAt: request.sentAt,
+          outcome: outcomeOf(request, now),
+          missing: missingOf(request),
+        })),
+        receivedAt: stored?.receivedAt ?? null,
+        serverNow: new Date(now).toISOString(),
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+/** One add request as the check page reads it (GET and POST /v1/factory/repo-checks). */
+function checkBody(
+  request: OnboardRequest,
+  stored: StoredSnapshot | null,
+  now: number,
+) {
+  const { id, repo, greptileInstalled, sentAt, result: answer } = request;
+  const outcome = outcomeOf(request, now);
+  let result = null;
+  if (answer && answer.outcome !== "cannot_open") {
+    const { base, baseSha, checkedAt, checks, fixPrompt } = answer;
+    result = { base, baseSha, checkedAt, checks, fixPrompt };
+  }
+  return {
+    check: { id, repo, greptileInstalled, sentAt, outcome, result },
+    requirements: stored?.catalog.requirements ?? null,
+    receivedAt: stored?.receivedAt ?? null,
+    serverNow: new Date(now).toISOString(),
+  };
+}
+
+/** The Add repo form's send: asks the factory, on its next push, to check a repo. */
+export function createRepoCheck(deps: AppDeps): RequestHandler {
+  return async (req, res, next) => {
+    const body: unknown = req.body;
+    const repo = isPlainObject(body) ? parseRepoAddress(body.address) : null;
+    if (
+      !repo ||
+      !isPlainObject(body) ||
+      typeof body.greptileInstalled !== "boolean"
+    ) {
+      res.status(400).json({ error: "invalid_address" });
+      return;
+    }
+    try {
+      const stored = await readStored(deps);
+      if (!stored?.catalog.requirements) {
+        res.status(409).json({ error: "not_connected" });
+        return;
+      }
+      const lower = repo.toLowerCase();
+      if (stored.snapshot.repos?.some((r) => r.repo.toLowerCase() === lower)) {
+        res.status(409).json({ error: "already_watched" });
+        return;
+      }
+      const now = Date.now();
+      const requests = await readRequests(deps.kv, now);
+      const existing = findWaiting(requests, repo, now);
+      if (existing) {
+        res.json(checkBody(existing, stored, now));
+        return;
+      }
+      const request: OnboardRequest = {
+        id: randomUUID(),
+        repo,
+        greptileInstalled: body.greptileInstalled,
+        sentAt: new Date(now).toISOString(),
+        result: null,
+      };
+      await writeRequests(deps.kv, [request, ...requests]);
+      res.status(201).json(checkBody(request, stored, now));
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+/** The check page's read: one add request and, once the factory answers, its verdict. */
+export function getRepoCheck(deps: AppDeps): RequestHandler {
+  return async (req, res, next) => {
+    const { id } = req.params;
+    if (!isUuid(id)) {
+      res.status(404).json({ error: "not_found" });
+      return;
+    }
+    try {
+      const stored = await readStored(deps);
+      const now = Date.now();
+      const request = (await readRequests(deps.kv, now)).find(
+        (r) => r.id === id,
+      );
+      if (!request) {
+        res.status(404).json({ error: "not_found" });
+        return;
+      }
+      res.json(checkBody(request, stored, now));
     } catch (err) {
       next(err);
     }
