@@ -6,6 +6,10 @@ import { buildApp } from "../../app.js";
 import { loadConfig } from "../../lib/config/index.js";
 import { MemoryKV } from "../../lib/kv/index.js";
 import { MemoryFactoryHistory } from "../../lib/factoryHistory/index.js";
+import {
+  ONBOARD_REQUESTS_KEY,
+  type OnboardRequest,
+} from "../../lib/repoChecks/index.js";
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -194,8 +198,17 @@ describe("factory sync and snapshot", () => {
       if (auth !== null) req.set("Authorization", auth);
       return req;
     };
+    const post = (
+      path: string,
+      body?: unknown,
+      auth: string | null = `Bearer ${margeToken()}`,
+    ) => {
+      const req = request(app).post(`/v1/factory/${path}`);
+      if (auth !== null) req.set("Authorization", auth);
+      return body === undefined ? req : req.send(body as object);
+    };
     const read = (auth?: string | null) => get("snapshot", auth);
-    return { history, push, read, get };
+    return { history, push, read, get, post, kv };
   }
 
   const historyCopy = (history: MemoryFactoryHistory) => ({
@@ -1136,6 +1149,567 @@ describe("factory sync and snapshot", () => {
         assert.deepInclude(body.build, { outcome: null, live: null, prs: [] });
         assert.lengthOf(body.events, 1);
         assert.isNull(body.snapshotReceivedAt);
+      });
+    });
+  });
+
+  describe("repos and add requests", () => {
+    const MINUTE = 60_000;
+    const WATCHED = "playola-radio/playola-radio-ios";
+    const reqId = (n: number) =>
+      `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+    const requirements = [
+      {
+        id: "marge_watson_push",
+        title: "Push access",
+        description: "marge-watson can push branches and open pull requests.",
+        scope: "github",
+      },
+      {
+        id: "qa_section",
+        title: "QA section",
+        description: "A “## QA” section in CLAUDE.md or AGENTS.md.",
+        scope: "repo",
+      },
+    ];
+    const watched = {
+      repo: WATCHED,
+      base: "develop",
+      baseSha: "9c1e7b2",
+      checkedAt: "2026-12-03T18:39:10.000Z",
+      checks: [
+        {
+          requirementId: "marge_watson_push",
+          status: "pass",
+          detail: null,
+          step: null,
+        },
+        {
+          requirementId: "qa_section",
+          status: "fail",
+          detail: "CLAUDE.md on develop has no “## QA” section.",
+          step: null,
+        },
+      ],
+      fixPrompt: "You are working in playola-radio/playola-radio-ios.\n\n…",
+    };
+    const results: Record<string, Json> = {
+      not_added: {
+        outcome: "not_added",
+        base: "main",
+        baseSha: "7d41c0e",
+        checkedAt: "2026-12-03T16:41:52.000Z",
+        checks: watched.checks,
+        fixPrompt: "Fix the QA section.",
+      },
+      added: {
+        outcome: "added",
+        base: "main",
+        baseSha: "7d41c0e",
+        checkedAt: "2026-12-03T16:41:52.000Z",
+        checks: watched.checks.map((c) => ({
+          ...c,
+          status: "pass",
+          detail: null,
+        })),
+        fixPrompt: null,
+      },
+      cannot_open: {
+        outcome: "cannot_open",
+        base: null,
+        baseSha: null,
+        checkedAt: null,
+        checks: [],
+        fixPrompt: null,
+      },
+    };
+
+    /** A push from a factory that knows about requirements, with these answers. */
+    const connected = (onboardResults: Json[] = []): Json => {
+      const body = validSync();
+      body.catalog.requirements = requirements;
+      body.snapshot.repos = [watched];
+      body.onboardResults = onboardResults;
+      return body;
+    };
+
+    const stored = (n: number, over: Partial<OnboardRequest> = {}) =>
+      ({
+        id: reqId(n),
+        repo: `playola-radio/repo-${n}`,
+        greptileInstalled: false,
+        sentAt: ago(MINUTE),
+        result: null,
+        ...over,
+      }) as OnboardRequest;
+
+    async function seed(kv: MemoryKV, requests: OnboardRequest[]) {
+      await kv.put(ONBOARD_REQUESTS_KEY, JSON.stringify(requests), 600);
+    }
+
+    async function storedRequests(kv: MemoryKV): Promise<OnboardRequest[]> {
+      return JSON.parse((await kv.get(ONBOARD_REQUESTS_KEY)) ?? "[]");
+    }
+
+    const waiting = ({
+      id,
+      repo,
+      greptileInstalled,
+      sentAt,
+    }: OnboardRequest) => ({
+      id,
+      repo,
+      greptileInstalled,
+      sentAt,
+    });
+
+    describe("POST /v1/factory/sync", () => {
+      it("answers 204 when nothing waits", async () => {
+        const kv = new MemoryKV();
+        await seed(kv, [
+          stored(1, {
+            result: results.cannot_open as OnboardRequest["result"],
+          }),
+        ]);
+        const { push } = makeApp({ kv });
+        const res = await push(connected());
+        assert.strictEqual(res.status, 204);
+        assert.strictEqual(res.text, "");
+      });
+
+      it("answers 200 listing the waiting requests, oldest first", async () => {
+        const kv = new MemoryKV();
+        const newer = stored(1, { sentAt: ago(MINUTE) });
+        const older = stored(2, {
+          sentAt: ago(5 * MINUTE),
+          greptileInstalled: true,
+        });
+        await seed(kv, [newer, older]);
+        const { push } = makeApp({ kv });
+        for (const body of [connected(), validSync()]) {
+          const res = await push(body);
+          assert.strictEqual(res.status, 200);
+          assert.deepEqual(res.body, {
+            onboardRequests: [waiting(older), waiting(newer)],
+          });
+        }
+      });
+
+      it("doesn't list a request 15 minutes old", async () => {
+        const kv = new MemoryKV();
+        await seed(kv, [stored(1, { sentAt: ago(15 * MINUTE) })]);
+        const { push } = makeApp({ kv });
+        assert.strictEqual((await push(connected())).status, 204);
+      });
+
+      it("stores an answer, however late, and stops listing it", async () => {
+        const kv = new MemoryKV();
+        const late = stored(1, { sentAt: ago(20 * MINUTE) });
+        const open = stored(2);
+        await seed(kv, [open, late]);
+        const { push } = makeApp({ kv });
+        const res = await push(
+          connected([
+            { id: reqId(1), ...results.not_added },
+            { id: reqId(2), ...results.added },
+          ]),
+        );
+        assert.strictEqual(res.status, 204);
+        assert.deepEqual(await storedRequests(kv), [
+          { ...open, result: results.added },
+          { ...late, result: results.not_added },
+        ] as Json[]);
+      });
+
+      it("stores the answer before the latest state, and rewrites requests only when one changed", async () => {
+        const kv = new MemoryKV();
+        await seed(kv, [stored(1)]);
+        const puts: string[] = [];
+        const put = kv.put.bind(kv);
+        kv.put = async (key, val, ttl) => {
+          puts.push(key);
+          await put(key, val, ttl);
+        };
+        const { push } = makeApp({ kv });
+        await push(connected([{ id: reqId(1), ...results.cannot_open }]));
+        assert.deepEqual(puts, [ONBOARD_REQUESTS_KEY, "factory:snapshot"]);
+        puts.length = 0;
+        await push(connected([{ id: reqId(1), ...results.added }]));
+        assert.deepEqual(puts, ["factory:snapshot"]);
+      });
+
+      it("stores no answer when storing history fails", async () => {
+        const kv = new MemoryKV();
+        await seed(kv, [stored(1)]);
+        const history = new MemoryFactoryHistory();
+        history.record = async () => {
+          throw new Error("database unreachable");
+        };
+        const { push } = makeApp({ kv, history });
+        const res = await push(connected([{ id: reqId(1), ...results.added }]));
+        assert.strictEqual(res.status, 500);
+        assert.isNull((await storedRequests(kv))[0].result);
+      });
+    });
+
+    describe("auth and failures", () => {
+      const calls: Array<
+        [
+          string,
+          (
+            app: ReturnType<typeof makeApp>,
+            auth?: string | null,
+          ) => request.Test,
+        ]
+      > = [
+        ["GET repos", (app, auth) => app.get("repos", auth)],
+        [
+          "POST repo-checks",
+          (app, auth) =>
+            app.post(
+              "repo-checks",
+              { address: "owner/name", greptileInstalled: false },
+              auth,
+            ),
+        ],
+        [
+          "GET repo-checks/:id",
+          (app, auth) => app.get(`repo-checks/${reqId(1)}`, auth),
+        ],
+      ];
+      for (const [name, call] of calls) {
+        it(`refuses ${name} with no token, and with the factory token`, async () => {
+          const app = makeApp();
+          for (const auth of [null, `Bearer ${FACTORY_TOKEN}`]) {
+            const res = await call(app, auth);
+            assert.strictEqual(res.status, 401);
+            assert.deepEqual(res.body, { error: "unauthorized" });
+          }
+        });
+
+        it(`answers 500 to ${name} when the kv store throws`, async () => {
+          const kv = new MemoryKV();
+          kv.get = async () => {
+            throw new Error("database unreachable");
+          };
+          const res = await call(makeApp({ kv }));
+          assert.strictEqual(res.status, 500);
+          assert.deepEqual(res.body, { error: "internal_error" });
+        });
+      }
+    });
+
+    describe("GET /v1/factory/repos", () => {
+      it("answers nulls and [] on a new marge", async () => {
+        const { get } = makeApp();
+        const before = Date.now();
+        const res = await get("repos");
+        assert.strictEqual(res.status, 200);
+        assert.deepEqual(Object.keys(res.body).sort(), [
+          "receivedAt",
+          "recentChecks",
+          "repos",
+          "requirements",
+          "serverNow",
+        ]);
+        assert.include(res.body, {
+          requirements: null,
+          repos: null,
+          receivedAt: null,
+        });
+        assert.deepEqual(res.body.recentChecks, []);
+        assert.isAtLeast(Date.parse(res.body.serverNow), before - 1);
+      });
+
+      it("answers nulls after a push from a factory that predates requirements", async () => {
+        const { push, get } = makeApp();
+        await push(validSync());
+        const res = await get("repos");
+        assert.include(res.body, { requirements: null, repos: null });
+        assert.isString(res.body.receivedAt);
+      });
+
+      it("answers the requirements and repos exactly as sent", async () => {
+        const { push, get, read } = makeApp();
+        const body = connected();
+        await push(body);
+        const res = await get("repos");
+        assert.deepEqual(res.body.requirements, body.catalog.requirements);
+        assert.deepEqual(res.body.repos, body.snapshot.repos);
+        assert.strictEqual(res.body.receivedAt, (await read()).body.receivedAt);
+      });
+
+      it("lists recent checks, newest first, with each outcome and missing", async () => {
+        const kv = new MemoryKV();
+        const answered = (n: number, outcome: string) =>
+          stored(n, { result: results[outcome] as OnboardRequest["result"] });
+        await seed(kv, [
+          stored(1),
+          stored(2, { sentAt: ago(16 * MINUTE) }),
+          answered(3, "not_added"),
+          answered(4, "added"),
+          answered(5, "cannot_open"),
+        ]);
+        const { get } = makeApp({ kv });
+        const res = await get("repos");
+        const view = (n: number, outcome: string, missing = 0) => {
+          const { id, repo, sentAt } = (res.body.recentChecks as Json[])[n - 1];
+          assert.strictEqual(id, reqId(n));
+          assert.strictEqual(repo, `playola-radio/repo-${n}`);
+          return { id, repo, sentAt, outcome, missing };
+        };
+        assert.deepEqual(res.body.recentChecks, [
+          view(1, "checking"),
+          view(2, "no_answer"),
+          view(3, "not_added", 1),
+          view(4, "added"),
+          view(5, "cannot_open"),
+        ]);
+      });
+    });
+
+    describe("POST /v1/factory/repo-checks", () => {
+      const send = (
+        app: ReturnType<typeof makeApp>,
+        address: unknown = "https://github.com/playola-radio/quick-interview-editor/",
+        greptileInstalled: unknown = false,
+      ) => app.post("repo-checks", { address, greptileInstalled });
+
+      it("answers 201 with the new check, and stores it first", async () => {
+        const kv = new MemoryKV();
+        await seed(kv, [stored(1)]);
+        const app = makeApp({ kv });
+        const body = connected();
+        await app.push(body);
+        const receivedAt = (await app.read()).body.receivedAt;
+        const before = Date.now();
+        const res = await send(app, undefined, true);
+        const after = Date.now();
+        assert.strictEqual(res.status, 201);
+        const { check } = res.body;
+        assert.match(
+          check.id,
+          /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+        );
+        assert.isAtLeast(Date.parse(check.sentAt), before);
+        assert.isAtMost(Date.parse(check.sentAt), after);
+        assert.deepEqual(res.body, {
+          check: {
+            id: check.id,
+            repo: "playola-radio/quick-interview-editor",
+            greptileInstalled: true,
+            sentAt: check.sentAt,
+            outcome: "checking",
+            result: null,
+          },
+          requirements: body.catalog.requirements,
+          receivedAt,
+          serverNow: res.body.serverNow,
+        });
+        assert.isAtLeast(
+          Date.parse(res.body.serverNow),
+          Date.parse(check.sentAt),
+        );
+        const list = await storedRequests(kv);
+        assert.deepEqual(list[0], {
+          id: check.id,
+          repo: "playola-radio/quick-interview-editor",
+          greptileInstalled: true,
+          sentAt: check.sentAt,
+          result: null,
+        });
+        assert.strictEqual(list[1].id, reqId(1));
+        const pushed = await app.push(connected());
+        assert.strictEqual(pushed.status, 200);
+        assert.deepEqual(
+          pushed.body.onboardRequests.map((r: Json) => r.id),
+          [reqId(1), check.id],
+        );
+      });
+
+      it("answers 200 with the same check while the same repo, in any case, is waiting", async () => {
+        const kv = new MemoryKV();
+        const app = makeApp({ kv });
+        await app.push(connected());
+        const first = await send(app);
+        const again = await send(
+          app,
+          "Playola-Radio/Quick-Interview-Editor",
+          true,
+        );
+        assert.strictEqual(again.status, 200);
+        assert.deepEqual(again.body.check, first.body.check);
+        assert.lengthOf(await storedRequests(kv), 1);
+      });
+
+      for (const [name, over] of [
+        [
+          "answered",
+          { result: results.cannot_open as OnboardRequest["result"] },
+        ],
+        ["15 minutes old", { sentAt: ago(15 * MINUTE) }],
+      ] as const) {
+        it(`sends a new check once the earlier one is ${name}`, async () => {
+          const kv = new MemoryKV();
+          await seed(kv, [
+            stored(1, {
+              repo: "playola-radio/quick-interview-editor",
+              ...over,
+            }),
+          ]);
+          const app = makeApp({ kv });
+          await app.push(connected());
+          const res = await send(app);
+          assert.strictEqual(res.status, 201);
+          assert.notStrictEqual(res.body.check.id, reqId(1));
+          assert.lengthOf(await storedRequests(kv), 2);
+        });
+      }
+
+      const invalid: Array<
+        [string, (app: ReturnType<typeof makeApp>) => request.Test]
+      > = [
+        ["a bad address", (app) => send(app, "gitlab.com/owner/name")],
+        [
+          "a missing address",
+          (app) => app.post("repo-checks", { greptileInstalled: false }),
+        ],
+        ["a non-string address", (app) => send(app, ["owner", "name"])],
+        ["no body", (app) => app.post("repo-checks")],
+        [
+          "a body that is an array",
+          (app) => app.post("repo-checks", ["owner/name"]),
+        ],
+        [
+          "a missing greptileInstalled",
+          (app) => app.post("repo-checks", { address: "owner/name" }),
+        ],
+        ['greptileInstalled: "yes"', (app) => send(app, "owner/name", "yes")],
+        [
+          "malformed JSON",
+          (app) =>
+            app
+              .post("repo-checks")
+              .set("Content-Type", "application/json")
+              .send('{"address":'),
+        ],
+        [
+          "a JSON null body",
+          (app) =>
+            app
+              .post("repo-checks")
+              .set("Content-Type", "application/json")
+              .send("null"),
+        ],
+      ];
+      for (const [name, call] of invalid) {
+        it(`answers 400 invalid_address to ${name}, storing nothing`, async () => {
+          const kv = new MemoryKV();
+          const app = makeApp({ kv });
+          await app.push(connected());
+          const res = await call(app);
+          assert.strictEqual(res.status, 400);
+          assert.deepEqual(res.body, { error: "invalid_address" });
+          assert.isNull(await kv.get(ONBOARD_REQUESTS_KEY));
+        });
+      }
+
+      it("answers 409 already_watched to a watched repo in any case", async () => {
+        const kv = new MemoryKV();
+        const app = makeApp({ kv });
+        await app.push(connected());
+        const res = await send(
+          app,
+          "github.com/PLAYOLA-RADIO/Playola-Radio-iOS",
+        );
+        assert.strictEqual(res.status, 409);
+        assert.deepEqual(res.body, { error: "already_watched" });
+        assert.isNull(await kv.get(ONBOARD_REQUESTS_KEY));
+      });
+
+      it("answers 409 not_connected before requirements arrive", async () => {
+        const kv = new MemoryKV();
+        const app = makeApp({ kv });
+        for (const before of [null, validSync()]) {
+          if (before) await app.push(before);
+          const res = await send(app);
+          assert.strictEqual(res.status, 409);
+          assert.deepEqual(res.body, { error: "not_connected" });
+        }
+        assert.isNull(await kv.get(ONBOARD_REQUESTS_KEY));
+      });
+    });
+
+    describe("GET /v1/factory/repo-checks/:id", () => {
+      async function check(sent: OnboardRequest, pushFirst = true) {
+        const kv = new MemoryKV();
+        await seed(kv, [sent]);
+        const app = makeApp({ kv });
+        if (pushFirst) await app.push(connected());
+        return app.get(`repo-checks/${sent.id}`);
+      }
+
+      it("answers a check still checking, with the requirements and times", async () => {
+        const sent = stored(1, { greptileInstalled: true });
+        const res = await check(sent);
+        assert.strictEqual(res.status, 200);
+        assert.deepEqual(res.body.check, {
+          ...waiting(sent),
+          outcome: "checking",
+          result: null,
+        });
+        assert.deepEqual(res.body.requirements, requirements);
+        assert.isString(res.body.receivedAt);
+        assert.isString(res.body.serverNow);
+      });
+
+      it("answers requirements and receivedAt null before any push", async () => {
+        const res = await check(stored(1), false);
+        assert.include(res.body, { requirements: null, receivedAt: null });
+      });
+
+      for (const outcome of ["not_added", "added"]) {
+        it(`answers ${outcome} with its result, less the outcome`, async () => {
+          const result = results[outcome];
+          const res = await check(
+            stored(1, { result: result as OnboardRequest["result"] }),
+          );
+          const rest = { ...result };
+          delete rest.outcome;
+          assert.strictEqual(res.body.check.outcome, outcome);
+          assert.deepEqual(res.body.check.result, rest);
+        });
+      }
+
+      it("answers cannot_open with result: null", async () => {
+        const res = await check(
+          stored(1, {
+            result: results.cannot_open as OnboardRequest["result"],
+          }),
+        );
+        assert.strictEqual(res.body.check.outcome, "cannot_open");
+        assert.isNull(res.body.check.result);
+      });
+
+      it("answers no_answer at 15 minutes with result: null", async () => {
+        const res = await check(stored(1, { sentAt: ago(15 * MINUTE) }));
+        assert.strictEqual(res.body.check.outcome, "no_answer");
+        assert.isNull(res.body.check.result);
+      });
+
+      it("answers 404 to an unknown id, a non-UUID and a request over 7 days old", async () => {
+        const kv = new MemoryKV();
+        await seed(kv, [
+          stored(1, { sentAt: ago(7 * 24 * 60 * MINUTE + 1000) }),
+        ]);
+        const { get } = makeApp({ kv });
+        for (const id of [reqId(1), reqId(2), "abc", reqId(2).toUpperCase()]) {
+          const res = await get(`repo-checks/${id}`);
+          assert.strictEqual(res.status, 404);
+          assert.deepEqual(res.body, { error: "not_found" });
+        }
       });
     });
   });
