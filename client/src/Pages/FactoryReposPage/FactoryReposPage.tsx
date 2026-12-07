@@ -1,10 +1,15 @@
+import { Link } from "react-router-dom";
 import FactoryHeader from "../../Components/FactoryHeader/FactoryHeader";
 import {
   Banner,
   ErrorPanel,
   Panel,
 } from "../../Components/FactoryPanels/FactoryPanels";
-import { FactoryIcon, UnplugIcon } from "../../Components/Icons/Icons";
+import {
+  FactoryIcon,
+  PlusIcon,
+  UnplugIcon,
+} from "../../Components/Icons/Icons";
 import RepoGrid from "../../Components/RepoGrid/RepoGrid";
 import RepoCard from "../../Components/RepoCard/RepoCard";
 import { usePolledLoad } from "../../hooks/usePolledLoad";
@@ -171,11 +176,19 @@ export default function FactoryReposPage() {
               Where the factory builds, and what each repo still needs
             </p>
           </div>
-          {connected?.receivedAt && (
-            <UpdatedAgo
-              receivedAt={connected.receivedAt}
-              serverNow={connected.serverNow}
-            />
+          {connected && (
+            <div className="repos__actions">
+              {connected.receivedAt && (
+                <UpdatedAgo
+                  receivedAt={connected.receivedAt}
+                  serverNow={connected.serverNow}
+                />
+              )}
+              <Link to="/factory/repos/add" className="sun-button">
+                <PlusIcon size={18} />
+                Add repo
+              </Link>
+            </div>
           )}
         </div>
         {state.kind === "loading" ? (

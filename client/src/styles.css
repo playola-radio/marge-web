@@ -1917,6 +1917,44 @@ button {
   font-weight: 600;
 }
 
+.repos__actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.repos__actions .repos__updated {
+  margin-bottom: 0;
+}
+
+.sun-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border: none;
+  border-radius: 10px;
+  background: var(--sun);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.sun-button:hover {
+  filter: brightness(1.05);
+}
+
+.sun-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: none;
+}
+
 .factory__body--repos,
 .factory__body--repo {
   gap: 20px;
@@ -2697,9 +2735,31 @@ button {
   }
 
   .repos__intro {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 2px;
+  }
+
+  .repos__intro .repos__heading {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .repos__actions {
+    display: contents;
+  }
+
+  .repos__actions .repos__updated {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .repos__actions .sun-button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    padding: 9px 14px;
   }
 
   .repos__updated {
