@@ -2395,6 +2395,7 @@ button {
 
 .repo__name {
   min-width: 0;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 
