@@ -3264,3 +3264,239 @@ button {
     min-height: 480px;
   }
 }
+
+/* A repo check */
+
+.check-chip {
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.check-chip--checking {
+  background: color-mix(in srgb, var(--sky) 20%, transparent);
+  color: var(--sky);
+}
+
+.check-chip--added {
+  background: color-mix(in srgb, var(--done) 20%, transparent);
+  color: var(--done-text);
+}
+
+.check-chip--not-added {
+  background: color-mix(in srgb, var(--sun) 16%, var(--surface));
+  color: var(--sun);
+}
+
+.outline-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border: 1px solid #ffffff33;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--cream);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.outline-button:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.check-summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 26px 32px;
+  border: 1px solid;
+  border-radius: 14px;
+}
+
+.check-summary__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-self: flex-start;
+}
+
+.check-summary__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.check-summary__title {
+  color: var(--cream);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  overflow-wrap: anywhere;
+}
+
+.check-summary__text {
+  color: var(--text-lede);
+  font-size: 15px;
+  line-height: 21px;
+}
+
+.check-summary__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.check-summary__error {
+  flex-basis: 100%;
+  justify-content: flex-end;
+  margin-top: 0;
+}
+
+.check-summary--added {
+  border-color: color-mix(in srgb, var(--done) 50%, transparent);
+  background: color-mix(in srgb, var(--done) 8%, var(--surface));
+}
+
+.check-summary--added .check-summary__icon {
+  color: var(--done);
+}
+
+.check-summary--not-added {
+  border-color: color-mix(in srgb, var(--sun) 35%, transparent);
+  background: color-mix(in srgb, var(--sun) 6%, var(--surface));
+}
+
+.check-summary--not-added .check-summary__icon {
+  color: var(--sun);
+}
+
+.check-summary--no-answer {
+  border-color: var(--no-progress);
+  background: color-mix(in srgb, var(--no-progress) 6%, var(--surface));
+}
+
+.check-summary--no-answer .check-summary__icon {
+  color: var(--no-progress);
+}
+
+.check-summary--cannot-open {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+}
+
+.check-summary--cannot-open .check-summary__icon {
+  color: var(--danger);
+}
+
+.check-waiting {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 28px 32px;
+  border: 1px solid color-mix(in srgb, var(--sky) 25%, transparent);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.check-waiting__icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--sky);
+  animation: spin 2.4s linear infinite;
+}
+
+.check-waiting__title {
+  color: var(--cream);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  overflow-wrap: anywhere;
+}
+
+.check-waiting__text {
+  margin-top: 6px;
+  color: var(--text-lede);
+  font-size: 15px;
+  line-height: 21px;
+}
+
+.check-gone__add {
+  margin-top: 6px;
+}
+
+.check-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.check-loading__title {
+  width: 300px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.check-loading__card {
+  display: block;
+  height: 64px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.check-loading__card--tall {
+  height: 88px;
+}
+
+@media (max-width: 768px) {
+  .check-summary {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding: 20px;
+  }
+
+  .check-summary__body {
+    flex-basis: calc(100% - 50px);
+  }
+
+  .check-summary__title,
+  .check-waiting__title {
+    font-size: 19px;
+  }
+
+  .check-summary__actions {
+    flex-basis: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .check-summary__actions .sun-button,
+  .check-summary__actions .outline-button {
+    width: 100%;
+  }
+
+  .check-summary__error {
+    justify-content: center;
+  }
+
+  .check-waiting {
+    padding: 20px;
+  }
+
+  .check-loading__title {
+    width: 220px;
+  }
+}

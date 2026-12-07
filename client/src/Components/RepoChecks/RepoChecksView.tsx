@@ -40,10 +40,12 @@ export default function RepoChecksView({
   requirements,
   checks,
   showRerunNote,
+  stepsSubtitle = "Do this on GitHub yourself. The prompt can't.",
 }: {
   requirements: Requirement[];
   checks: RepoChecks;
   showRerunNote: boolean;
+  stepsSubtitle?: string;
 }) {
   const groups = groupChecks(checks, requirements);
   const total = requirements.length;
@@ -77,10 +79,7 @@ export default function RepoChecksView({
       </div>
       {hasSide ? (
         <aside className="repo-checks__side">
-          <StepsPanel
-            subtitle="Do this on GitHub yourself. The prompt can't."
-            items={groups.missing}
-          />
+          <StepsPanel subtitle={stepsSubtitle} items={groups.missing} />
           {prompt !== null ? (
             <FixPromptPanel
               base={checks.base}

@@ -18,6 +18,19 @@ vi.mock("./Services/FactoryService", () => ({
     receivedAt: "2026-11-21T18:43:00.000Z",
     serverNow: "2026-11-21T18:43:02.000Z",
   }),
+  fetchRepoCheck: vi.fn().mockResolvedValue({
+    check: {
+      id: "check-1",
+      repo: "playola-radio/old-station-app",
+      greptileInstalled: false,
+      sentAt: "2026-11-21T18:42:50.000Z",
+      outcome: "checking",
+      result: null,
+    },
+    requirements: [],
+    receivedAt: "2026-11-21T18:43:00.000Z",
+    serverNow: "2026-11-21T18:43:02.000Z",
+  }),
 }));
 
 beforeEach(() => localStorage.clear());
@@ -62,6 +75,24 @@ test("/factory/repos/<owner>/<name> signed in shows that repo's page", async () 
   saveSession(makeToken());
   renderApp("/factory/repos/playola-radio/old-station-app");
   expect(await screen.findByText("Not a factory repo")).toBeInTheDocument();
+});
+
+test("/factory/repos/add signed in shows the add form, not a repo page", async () => {
+  saveSession(makeToken());
+  renderApp("/factory/repos/add");
+  expect(
+    await screen.findByRole("heading", { name: "Add a repo" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("Not a factory repo")).toBeNull();
+});
+
+test("/factory/repos/checks/<id> signed in shows that check, not a repo page", async () => {
+  saveSession(makeToken());
+  renderApp("/factory/repos/checks/check-1");
+  expect(
+    await screen.findByText("Checking playola-radio/old-station-app…"),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("Not a factory repo")).toBeNull();
 });
 
 test("/factory/builds/<run> signed out goes to sign-in with redirectTo", () => {
