@@ -16,6 +16,8 @@ import FactoryHistoryPage from "./Pages/FactoryHistoryPage/FactoryHistoryPage";
 import FactoryBuildPage from "./Pages/FactoryBuildPage/FactoryBuildPage";
 import FactoryReposPage from "./Pages/FactoryReposPage/FactoryReposPage";
 import FactoryRepoPage from "./Pages/FactoryRepoPage/FactoryRepoPage";
+import FactoryAddRepoPage from "./Pages/FactoryAddRepoPage/FactoryAddRepoPage";
+import FactoryCheckPage from "./Pages/FactoryCheckPage/FactoryCheckPage";
 import PrReviewerPage from "./Pages/PrReviewerPage/PrReviewerPage";
 
 function devUserRoute() {
@@ -94,6 +96,22 @@ export default function App({
           element={
             <ProtectedRoute>
               <FactoryReposPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/factory/repos/add"
+          element={
+            <ProtectedRoute>
+              <FactoryAddRepoPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/factory/repos/checks/:id"
+          element={
+            <ProtectedRoute>
+              <FactoryCheckPage />
             </ProtectedRoute>
           }
         />

@@ -86,16 +86,18 @@ compose exec -T server rm -rf /tmp/marge-pr-reviewer-github /tmp/marge-pr-review
 PR_PATH="playola-demo/station-scheduler/pulls/42"
 TOKEN=$(curl -fsS -X POST http://localhost:3030/v1/auth/dev-login |
   sed -n 's/.*"margeToken":"\([^"]*\)".*/\1/p')
-# Fails the bring-up unless the PR reviewer route answers 200 (503 means off).
+# Fails the bring-up unless the route answers as expected (200 by default;
+# 503 means off) and, when given, its body contains the expected text.
 check_route() {
-  local what=$1 path=$2 body status
+  local what=$1 path=$2 expect=${3:-200} expect_body=${4:-} body status
   echo "==> Checking $what (GET $path)"
   body=$(mktemp)
   status=$(curl -sS -o "$body" -w '%{http_code}' -H "Authorization: Bearer $TOKEN" \
     "http://localhost:3030$path" || true)
-  if [ "$status" != "200" ]; then
+  if [ "$status" != "$expect" ] ||
+    { [ -n "$expect_body" ] && ! grep -qF "$expect_body" "$body"; }; then
     echo >&2
-    echo "ERROR: $what answered HTTP $status, not 200:" >&2
+    echo "ERROR: $what answered HTTP $status, not $expect${expect_body:+ with $expect_body}:" >&2
     cat "$body" >&2
     echo >&2
     echo "The reviewer logs why it is off at startup:" >&2
@@ -108,12 +110,18 @@ check_route() {
 check_route "the PR reviewer is on" "/v1/pr-reviewer/$PR_PATH/runs/latest"
 check_route "PR reviewer questions are on" "/v1/pr-reviewer/$PR_PATH/threads"
 check_route "the factory's repos are on" "/v1/factory/repos"
+# No such check, so the route's own 404 (not 503, and not Express's 404 for a
+# missing route) shows the repo-check routes are on.
+check_route "repo checks are on" \
+  "/v1/factory/repo-checks/00000000-0000-4000-8000-000000000000" 404 \
+  '"error":"not_found"'
 
 echo
 echo "Demo environment ready ($DATA_SOURCE)."
 echo "Record at: http://localhost:5180/dev-user  (signs in as dev@marge.local)"
 echo "PR reviewer: http://localhost:5180/pr-reviewer/$PR_PATH"
 echo "Repos:       http://localhost:5180/factory/repos"
+echo "Add a repo:  http://localhost:5180/factory/repos/add  (answer with: make demo-factory-answer)"
 echo "  (second user: http://localhost:5180/dev-user?as=second in another browser profile)"
 echo "API:       http://localhost:3030"
 echo "Postgres:  postgres://postgres:demo@localhost:5433/marge_demo"

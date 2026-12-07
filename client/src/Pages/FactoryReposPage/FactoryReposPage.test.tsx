@@ -311,9 +311,43 @@ describe("states", () => {
     expect(screen.getByRole("table")).toBeInTheDocument();
   });
 
-  test("there is no Add repo button yet", async () => {
-    await renderLoaded();
-    expect(screen.queryByText(/add repo/i)).toBeNull();
+  test("Add repo links to the form when loaded, out of date included", async () => {
+    const { unmount } = await renderLoaded();
+    expect(screen.getByRole("link", { name: "Add repo" })).toHaveAttribute(
+      "href",
+      "/factory/repos/add",
+    );
+    unmount();
+    await renderLoaded(reposResponse({ receivedAt: ago(14 * MIN) }));
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add repo" })).toHaveAttribute(
+      "href",
+      "/factory/repos/add",
+    );
+  });
+
+  test("Add repo shows above the no-repos panel", async () => {
+    await renderLoaded(reposResponse({ repos: [] }));
+    expect(screen.getByText("No factory repos yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add repo" })).toBeInTheDocument();
+  });
+
+  test("there is no Add repo while loading, on error or when not connected", async () => {
+    get.mockReturnValue(new Promise(() => {}));
+    const loading = renderApp("/factory/repos");
+    expect(screen.queryByRole("link", { name: "Add repo" })).toBeNull();
+    loading.unmount();
+
+    get.mockReset();
+    get.mockRejectedValue(networkError());
+    const failed = renderApp("/factory/repos");
+    await screen.findByText("Couldn't load the repos");
+    expect(screen.queryByRole("link", { name: "Add repo" })).toBeNull();
+    failed.unmount();
+
+    await renderLoaded(notConnected());
+    expect(screen.getByText("Not connected yet")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add repo" })).toBeNull();
   });
 
   test("signed out goes to sign-in and comes back here", () => {

@@ -185,6 +185,45 @@ report. Not in the sample data: many requirements (add them to `catalog.requirem
 `scripts/demo-seed.json`: at 15 the columns shrink to 64 px and the headers wrap; past 15 the grid scrolls sideways), the out-of-date banner (as above, wait 3 minutes) and "Couldn't
 load the repos" (stop the server: `docker compose -p marge-demo -f docker-compose.demo.yml stop server`, then reload).
 
+### Adding a repo (design 006)
+
+Needs Node (18 or later) on this machine, for this step only. **Repos** has **Add repo** once the factory has
+reported; it opens **http://localhost:5180/factory/repos/add**. Type an address (`github.com/owner/name` or
+`owner/name`), tick or leave **Greptile is installed on this repo**, then **Check repo**: the check's page
+(`/factory/repos/checks/<id>`) says "Checking…" and lists every requirement with –. Nothing answers it until you
+play the factory machine:
+
+```bash
+make demo-factory-answer
+```
+
+It pushes `scripts/demo-seed.json` through `POST /v1/factory/sync`, reads the add requests waiting in the answer,
+then pushes the seed again with one answer per request, and prints what it answered ("No add requests waiting."
+when there are none). The check's page updates by itself within 5 s.
+
+| You send                                     | The answer                                                                                        |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| a repo named `does-not-exist` (any owner)    | **Couldn't open**, with **Fix the address**                                                       |
+| any other repo, Greptile box ticked          | **Added**, every requirement met; the repo is listed on Repos from that push on                   |
+| any other repo, Greptile box not ticked      | **Not added**, missing Greptile (a step for you), the QA section and the demo env (the fix prompt) |
+
+- **Already a factory repo.** `playola-radio/marge-web` (any case) is in the seed, so the form says it is one,
+  with **Open it**, and sends nothing. A malformed address, such as `not a repo`, shows "Use github.com/owner/name
+  or owner/name." and sends nothing.
+- **Same check again.** Sending a repo that already has a check waiting opens that check.
+- **No answer.** Send a repo and don't run `make demo-factory-answer` for 15 minutes: the page shows "No answer
+  from the factory machine" with **Send again**. A late answer still shows: `ID=<check id> REPO=<owner/name>
+  make demo-factory-answer` (add `GREPTILE=yes` for a ticked box), where the id is the last part of the check
+  page's address.
+- **Out of date.** Once the last push is over 3 minutes old, a waiting check shows the banner "The factory machine
+  hasn't reported for N min."
+- **Recent checks.** The form lists the checks of the last 7 days; an id that isn't one, such as
+  http://localhost:5180/factory/repos/checks/00000000-0000-4000-8000-000000000000, shows "This check is gone".
+- **Not connected yet.** Only with a production copy that has no repo checks in it.
+
+Each run starts from the seed, so only the repos added by the latest run stay listed on Repos. `make demo-env`
+also checks `GET /v1/factory/repo-checks/<id>` answers (404 for no such check, not 503) before it reports ready.
+
 ## Data
 
 **With `MARGE_PROD_DATABASE_URL` set: a read-only copy of production.** Render has no read replica for this
