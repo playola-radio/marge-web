@@ -244,6 +244,35 @@ describe("each outcome", () => {
     expect(document.querySelector(".repo__meta")).toBeNull();
   });
 
+  test("added counts what it met, even after a requirement is added", async () => {
+    const extra = {
+      id: "new_rule",
+      title: "New rule",
+      description: "Added after the check.",
+      scope: "repo" as const,
+    };
+    await renderCheck(
+      response(added(), { requirements: [...requirements(), extra] }),
+    );
+    expect(
+      within(summary()).getByText(
+        "It meets all 6 requirements on main. It shows in Repos from now on.",
+      ),
+    );
+  });
+
+  test("not added counts like the list under it after a requirement is removed", async () => {
+    await renderCheck(
+      response(notAdded(), {
+        requirements: requirements().filter((r) => r.id !== "qa_section"),
+      }),
+    );
+    expect(
+      within(summary()).getByText("Not added: missing 2 of 5 requirements"),
+    );
+    expect(screen.getByText("Missing · 2 of 5"));
+  });
+
   test("requirements missing from the answer read as an empty list", async () => {
     await renderCheck(response(check(), { requirements: null }));
     expect(screen.getByText("Checking 0 requirements"));

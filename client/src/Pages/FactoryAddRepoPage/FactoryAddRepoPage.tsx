@@ -12,9 +12,9 @@ import {
   Panel,
 } from "../../Components/FactoryPanels/FactoryPanels";
 import {
+  AlertIcon,
   CheckCircleIcon,
   ChevronRightIcon,
-  CircleAlertIcon,
   CircleXIcon,
   ClockAlertIcon,
   GitHubIcon,
@@ -40,7 +40,6 @@ import {
   type ReposData,
 } from "../../utils/factoryRepos";
 import { parseRepoAddress } from "../../utils/repoAddress";
-import { outcomeLabel } from "../../utils/repoChecks";
 import { clearSession } from "../../utils/session";
 
 const BAD_ADDRESS = "Use github.com/owner/name or owner/name.";
@@ -59,6 +58,21 @@ function OutcomeIcon({ outcome }: { outcome: CheckOutcome }) {
       return <ClockAlertIcon size={20} />;
     default:
       return <CircleXIcon size={20} />;
+  }
+}
+
+function outcomeLabel(outcome: CheckOutcome, missing: number): string {
+  switch (outcome) {
+    case "checking":
+      return "Checking…";
+    case "added":
+      return "Added";
+    case "not_added":
+      return `Not added · ${missing} missing`;
+    case "cannot_open":
+      return "Couldn't open";
+    case "no_answer":
+      return "No answer";
   }
 }
 
@@ -247,7 +261,7 @@ export default function FactoryAddRepoPage() {
       </div>
       {fieldError ? (
         <p id="repo-address-note" className="add-form__error" role="alert">
-          <CircleAlertIcon size={18} className="add-form__error-icon" />
+          <AlertIcon size={18} className="add-form__error-icon" />
           <span>
             {fieldError.kind === "bad"
               ? BAD_ADDRESS
@@ -308,7 +322,7 @@ export default function FactoryAddRepoPage() {
       </div>
       {sendFailed && (
         <p className="add-form__send-error" role="alert">
-          <CircleAlertIcon size={18} className="add-form__error-icon" />
+          <AlertIcon size={18} className="add-form__error-icon" />
           Couldn't send. Try again.
         </p>
       )}

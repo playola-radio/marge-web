@@ -284,7 +284,7 @@ describe("failures", () => {
     );
   });
 
-  test("a 409 not_connected reloads, and the form shows again once connected", async () => {
+  test("a 409 not_connected reloads, and the form shows again once a reload says connected", async () => {
     await renderForm();
     type("playola-radio/quick-interview-editor");
     post.mockRejectedValue(httpError(409, { error: "not_connected" }));
@@ -293,16 +293,6 @@ describe("failures", () => {
     await act(async () => {});
     expect(screen.getByText("Not connected yet"));
     expect(screen.queryByRole("textbox")).toBeNull();
-  });
-
-  test("after not_connected, a reload that says connected shows the form", async () => {
-    await renderForm(notConnected());
-    expect(screen.getByText("Not connected yet"));
-    expect(
-      screen.getByText(
-        "The factory machine hasn't sent its first report, so there's nothing to check a repo with yet.",
-      ),
-    );
     answerGets(reposResponse());
     await act(async () => {
       document.dispatchEvent(new Event("visibilitychange"));

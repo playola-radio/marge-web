@@ -14,9 +14,9 @@ import {
   Panel,
 } from "../../Components/FactoryPanels/FactoryPanels";
 import {
+  AlertIcon,
   ArrowRightIcon,
   CheckCircleIcon,
-  CircleAlertIcon,
   CircleXIcon,
   ClockAlertIcon,
   LoaderIcon,
@@ -45,7 +45,7 @@ import {
   isOutOfDate,
   repoName,
 } from "../../utils/factoryOverview";
-import { detailLine, repoPath } from "../../utils/factoryRepos";
+import { detailLine, groupChecks, repoPath } from "../../utils/factoryRepos";
 import { clearSession } from "../../utils/session";
 
 const BANNER_TEXT =
@@ -137,8 +137,13 @@ function Waiting({
   );
 }
 
-function missingCount(result: RepoChecks): number {
-  return result.checks.filter((c) => c.status === "fail").length;
+/** Counted like RepoChecksView, so the summary agrees with the list under it. */
+function count(
+  result: RepoChecks,
+  requirements: Requirement[],
+  cell: "missing" | "met",
+): number {
+  return groupChecks(result, requirements)[cell].length;
 }
 
 function Loading() {
@@ -161,7 +166,7 @@ function Loading() {
 function SendError() {
   return (
     <p className="add-form__send-error check-summary__error" role="alert">
-      <CircleAlertIcon size={18} className="add-form__error-icon" />
+      <AlertIcon size={18} className="add-form__error-icon" />
       Couldn't send. Try again.
     </p>
   );
@@ -289,7 +294,7 @@ export default function FactoryCheckPage() {
             <Summary
               tone="not-added"
               icon={<CircleXIcon size={26} />}
-              title={`Not added: missing ${missingCount(result)} of ${requirements.length} requirements`}
+              title={`Not added: missing ${count(result, requirements, "missing")} of ${requirements.length} requirements`}
               text="Nothing changed on the factory machine. Fix what's below, then check again."
             >
               <Link to={addPath(check.repo)} className="outline-button">
@@ -311,7 +316,7 @@ export default function FactoryCheckPage() {
               tone="added"
               icon={<CheckCircleIcon size={26} />}
               title="Added. The factory now builds in this repo."
-              text={`It meets all ${requirements.length} requirements on ${result.base}. It shows in Repos from now on.`}
+              text={`It meets all ${count(result, requirements, "met")} requirements on ${result.base}. It shows in Repos from now on.`}
             >
               <Link to={repoPath(check.repo)} className="sun-button">
                 <ArrowRightIcon size={18} />
@@ -383,9 +388,7 @@ export default function FactoryCheckPage() {
         ]}
         back={{ label: "Repos", to: "/factory/repos" }}
       />
-      <main className="factory__body factory__body--repo factory__body--check">
-        {body()}
-      </main>
+      <main className="factory__body factory__body--repo">{body()}</main>
     </div>
   );
 }
