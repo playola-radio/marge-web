@@ -28,24 +28,32 @@ export function Panel({
   );
 }
 
-export function Banner({ age }: { age: string }) {
+export function Banner({ age, text }: { age: string; text?: string }) {
+  const title = `The factory machine hasn't reported for ${age}.`;
   return (
     <div className="overview__banner" role="status">
       <WifiOffIcon size={20} className="overview__banner-icon" />
-      <div>
-        <p className="overview__banner-title">
-          <span className="desktop-only">{`The factory machine hasn't reported for ${age}.`}</span>
-          <span className="mobile-only">{`Factory machine silent for ${age}`}</span>
-        </p>
-        <p className="overview__banner-text">
-          <span className="desktop-only">
-            This is what it said last. Builds may have moved on since.
-          </span>
-          <span className="mobile-only">
-            Showing its last report. Builds may have moved on since.
-          </span>
-        </p>
-      </div>
+      {text ? (
+        <div>
+          <p className="overview__banner-title">{title}</p>
+          <p className="overview__banner-text">{text}</p>
+        </div>
+      ) : (
+        <div>
+          <p className="overview__banner-title">
+            <span className="desktop-only">{title}</span>
+            <span className="mobile-only">{`Factory machine silent for ${age}`}</span>
+          </p>
+          <p className="overview__banner-text">
+            <span className="desktop-only">
+              This is what it said last. Builds may have moved on since.
+            </span>
+            <span className="mobile-only">
+              Showing its last report. Builds may have moved on since.
+            </span>
+          </p>
+        </div>
+      )}
     </div>
   );
 }

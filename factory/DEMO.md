@@ -157,6 +157,34 @@ Not in the sample data: more than 100 ended builds (the cap note) and the out-of
 factory's last report to be over 3 minutes old. For the banner, wait 3 minutes after `make demo-env` and reload
 History or a build in flight. Their exact behaviour is covered by the client's tests.
 
+### Repos (design 006)
+
+- **http://localhost:5180/factory/repos**: every repo the factory builds in, one row per repo and one column per
+  requirement (met ✓, missing ×, not checked yet –), with **Repos** beside **History** on `/factory`. Each row
+  opens its repo page; **GitHub ↗** opens the repo on GitHub in a new tab. Under 768 px wide the grid becomes cards.
+- **`http://localhost:5180/factory/repos/<owner>/<name>`**: one repo: what is missing, met and not checked yet, the
+  steps you do on GitHub yourself, and the fix prompt with **Copy prompt**.
+
+`make demo-env` checks `GET /v1/factory/repos` answers (not 503) before it reports ready. With sample data the
+report has six requirements and five repos (`playola-radio/…`):
+
+| Repo                    | Shows                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------- |
+| `playola`               | All met: no steps, no prompt                                                           |
+| `playola-radio-ios`     | 2 missing: Push access (a GitHub step for you) and QA section (the fix prompt)         |
+| `playola-radio-android` | 3 missing, all in the repo: a prompt that adds three things, no steps                  |
+| `marge-web`             | 2 missing on base `main`                                                               |
+| `factory`               | 3 missing, and Design canvas not checked yet: the column reads "New · not checked"     |
+
+Each repo's `checkedAt` in the seed is shifted to the moment of seeding, so the pages read "checked N min ago".
+An address that isn't a factory repo, such as http://localhost:5180/factory/repos/playola-radio/old-station-app,
+shows "Not a factory repo".
+
+With a production copy, these pages read **Not connected yet** until the factory machine sends repo checks in its
+report. Not in the sample data: many requirements (add them to `catalog.requirements` in
+`scripts/demo-seed.json`: at 15 the columns shrink to 64 px and the headers wrap; past 15 the grid scrolls sideways), the out-of-date banner (as above, wait 3 minutes) and "Couldn't
+load the repos" (stop the server: `docker compose -p marge-demo -f docker-compose.demo.yml stop server`, then reload).
+
 ## Data
 
 **With `MARGE_PROD_DATABASE_URL` set: a read-only copy of production.** Render has no read replica for this
@@ -173,7 +201,8 @@ database (free plan), so the copy is read from the primary:
 
 **Without it: sample data.** After the server starts, the script sends `scripts/demo-seed.json` through the real
 `POST /v1/factory/sync` endpoint: a report with two builds in flight, plus 84 events and 12 pull request reports
-that tell the story of those two and six earlier builds. See [Software Factory](#software-factory).
+that tell the story of those two and six earlier builds, and the requirements and five repos' checks shown on
+Repos. See [Software Factory](#software-factory).
 
 Either way, sign-in uses the dev user (`/dev-user`, only on in development mode), so no Google account or
 allow-list is involved.

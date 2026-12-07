@@ -680,6 +680,34 @@ describe("ways out", () => {
     expect(title.parentElement).toContainElement(historyLink());
   });
 
+  const reposLink = () => screen.getByRole("link", { name: "Repos" });
+
+  test.each([
+    ["loaded", () => response()],
+    ["nothing in flight", () => response({ builds: [] })],
+    ["not connected", notConnected],
+  ])("the Repos link opens /factory/repos when %s", async (_l, data) => {
+    await renderLoaded(data());
+    expect(reposLink()).toHaveAttribute("href", "/factory/repos");
+    const title = screen.getByRole("heading", {
+      level: 1,
+      name: "Software Factory",
+    });
+    expect(title.parentElement).toContainElement(reposLink());
+  });
+
+  test("the Repos link is there while loading and when loading fails", async () => {
+    get.mockReturnValueOnce(new Promise(() => {}));
+    const { unmount } = renderApp("/factory");
+    expect(reposLink()).toHaveAttribute("href", "/factory/repos");
+    unmount();
+
+    get.mockRejectedValueOnce(networkError());
+    renderApp("/factory");
+    await screen.findByText("Couldn't load the factory");
+    expect(reposLink()).toHaveAttribute("href", "/factory/repos");
+  });
+
   test("the History link is there while loading and when loading fails", async () => {
     get.mockReturnValueOnce(new Promise(() => {}));
     const { unmount } = renderApp("/factory");

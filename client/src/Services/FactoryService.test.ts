@@ -3,6 +3,7 @@ import {
   fetchBuild,
   fetchBuilds,
   fetchFactorySnapshot,
+  fetchRepos,
 } from "./FactoryService";
 import { saveSession } from "../utils/session";
 import { makeToken } from "../test/tokens";
@@ -73,6 +74,25 @@ test("fetchBuild asks for one build, encoding its id", async () => {
   await fetchBuild("a/b?c#d");
   expect(get).toHaveBeenLastCalledWith(
     `${import.meta.env.VITE_SERVER_BASE_URL}/v1/factory/builds/a%2Fb%3Fc%23d`,
+    { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 },
+  );
+});
+
+test("fetchRepos asks for the repos with the stored token and a 15 s timeout", async () => {
+  const token = makeToken();
+  saveSession(token);
+  const data = {
+    requirements: null,
+    repos: null,
+    recentChecks: [],
+    receivedAt: null,
+    serverNow: "2026-12-03T18:42:43.000Z",
+  };
+  get.mockResolvedValue({ data });
+
+  await expect(fetchRepos()).resolves.toEqual(data);
+  expect(get).toHaveBeenCalledWith(
+    `${import.meta.env.VITE_SERVER_BASE_URL}/v1/factory/repos`,
     { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 },
   );
 });

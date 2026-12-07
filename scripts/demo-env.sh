@@ -55,10 +55,26 @@ compose up -d --build --wait server client
 
 if [ "$DATA_SOURCE" = "sample data" ]; then
   echo "==> Seeding a sample factory push"
-  curl -fsS -X POST http://localhost:3030/v1/factory/sync \
-    -H "Authorization: Bearer demo-factory-token" \
-    -H "Content-Type: application/json" \
-    --data-binary @scripts/demo-seed.json
+  # The repos' checkedAt times are written as if it were 2026-12-03T18:42:31Z;
+  # move them to now, keeping their offsets, so Repos reads "checked 3 min ago".
+  compose exec -T server node -e '
+    let text = "";
+    process.stdin.on("data", (chunk) => (text += chunk));
+    process.stdin.on("end", () => {
+      const seed = JSON.parse(text);
+      const shift = Date.now() - Date.parse("2026-12-03T18:42:31.000Z");
+      for (const repo of seed.snapshot.repos ?? []) {
+        if (repo.checkedAt) {
+          repo.checkedAt = new Date(Date.parse(repo.checkedAt) + shift).toISOString();
+        }
+      }
+      process.stdout.write(JSON.stringify(seed));
+    });
+  ' <scripts/demo-seed.json |
+    curl -fsS -X POST http://localhost:3030/v1/factory/sync \
+      -H "Authorization: Bearer demo-factory-token" \
+      -H "Content-Type: application/json" \
+      --data-binary @-
 fi
 
 curl -fsS -o /dev/null http://localhost:3030/v1/healthCheck
@@ -91,11 +107,13 @@ check_route() {
 }
 check_route "the PR reviewer is on" "/v1/pr-reviewer/$PR_PATH/runs/latest"
 check_route "PR reviewer questions are on" "/v1/pr-reviewer/$PR_PATH/threads"
+check_route "the factory's repos are on" "/v1/factory/repos"
 
 echo
 echo "Demo environment ready ($DATA_SOURCE)."
 echo "Record at: http://localhost:5180/dev-user  (signs in as dev@marge.local)"
 echo "PR reviewer: http://localhost:5180/pr-reviewer/$PR_PATH"
+echo "Repos:       http://localhost:5180/factory/repos"
 echo "  (second user: http://localhost:5180/dev-user?as=second in another browser profile)"
 echo "API:       http://localhost:3030"
 echo "Postgres:  postgres://postgres:demo@localhost:5433/marge_demo"

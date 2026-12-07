@@ -113,3 +113,81 @@ export async function fetchBuild(runId: string): Promise<BuildResponse> {
   );
   return data;
 }
+
+export type Requirement = {
+  id: string;
+  title: string;
+  description: string;
+  scope: "repo" | "github";
+};
+
+export type RequirementStep = {
+  title: string;
+  text: string;
+  linkLabel: string;
+  url: string;
+};
+
+export type RequirementCheck = {
+  requirementId: string;
+  status: "pass" | "fail";
+  detail: string | null;
+  step: RequirementStep | null;
+};
+
+export type RepoChecks = {
+  base: string;
+  baseSha: string | null;
+  checkedAt: string | null;
+  checks: RequirementCheck[];
+  fixPrompt: string | null;
+};
+
+export type WatchedRepo = RepoChecks & { repo: string };
+
+export type CheckOutcome =
+  | "checking"
+  | "not_added"
+  | "added"
+  | "cannot_open"
+  | "no_answer";
+
+export type RecentCheck = {
+  id: string;
+  repo: string;
+  sentAt: string;
+  outcome: CheckOutcome;
+  missing: number;
+};
+
+export type ReposResponse = {
+  requirements: Requirement[] | null;
+  repos: WatchedRepo[] | null;
+  recentChecks: RecentCheck[];
+  receivedAt: string | null;
+  serverNow: string;
+};
+
+export type RepoCheck = {
+  id: string;
+  repo: string;
+  greptileInstalled: boolean;
+  sentAt: string;
+  outcome: CheckOutcome;
+  result: RepoChecks | null;
+};
+
+export type RepoCheckResponse = {
+  check: RepoCheck;
+  requirements: Requirement[] | null;
+  receivedAt: string | null;
+  serverNow: string;
+};
+
+export async function fetchRepos(): Promise<ReposResponse> {
+  const { data } = await axios.get<ReposResponse>(
+    `${serverBaseUrl}/v1/factory/repos`,
+    { headers: { Authorization: "Bearer " + readToken() }, timeout: 15_000 },
+  );
+  return data;
+}

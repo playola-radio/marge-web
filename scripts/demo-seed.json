@@ -31,6 +31,44 @@
         "shortLabel": "Done",
         "role": "complete"
       }
+    ],
+    "requirements": [
+      {
+        "id": "marge_watson_push",
+        "title": "Push access",
+        "description": "marge-watson can push branches and open pull requests.",
+        "scope": "github"
+      },
+      {
+        "id": "greptile",
+        "title": "Greptile",
+        "description": "Greptile reviews every pull request.",
+        "scope": "github"
+      },
+      {
+        "id": "agent_instructions",
+        "title": "Agent instructions",
+        "description": "CLAUDE.md or AGENTS.md at the root tells agents how to work in this repo.",
+        "scope": "repo"
+      },
+      {
+        "id": "qa_section",
+        "title": "QA section",
+        "description": "A “## QA” section in CLAUDE.md or AGENTS.md: how to run the tests and the linter, and how to record proof a change works.",
+        "scope": "repo"
+      },
+      {
+        "id": "demo_environment",
+        "title": "Demo env",
+        "description": "factory/DEMO.md says how to start the app with demo data in one command.",
+        "scope": "repo"
+      },
+      {
+        "id": "design_canvas",
+        "title": "Design canvas",
+        "description": "A design/*.pen canvas where the design step draws screens.",
+        "scope": "repo"
+      }
     ]
   },
   "snapshot": {
@@ -74,7 +112,233 @@
       "upNext": 3,
       "planNotFinished": 1,
       "done": 22
-    }
+    },
+    "repos": [
+      {
+        "repo": "playola-radio/playola",
+        "base": "develop",
+        "baseSha": "b81d3fa",
+        "checkedAt": "2026-12-03T18:39:31.000Z",
+        "checks": [
+          {
+            "requirementId": "marge_watson_push",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          },
+          {
+            "requirementId": "greptile",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          },
+          {
+            "requirementId": "agent_instructions",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          },
+          {
+            "requirementId": "qa_section",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          },
+          {
+            "requirementId": "demo_environment",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          },
+          {
+            "requirementId": "design_canvas",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          }
+        ],
+        "fixPrompt": null
+      },
+      {
+        "repo": "playola-radio/playola-radio-ios",
+        "base": "develop",
+        "baseSha": "9c03e7b",
+        "checkedAt": "2026-12-03T18:39:31.000Z",
+        "checks": [
+          {
+            "requirementId": "marge_watson_push",
+            "status": "fail",
+            "detail": "marge-watson can read this repo but can't push to it.",
+            "step": {
+              "title": "Give marge-watson write access",
+              "text": "Settings → Collaborators and teams → Add people → marge-watson, role Write. Then accept the invite as marge-watson.",
+              "linkLabel": "Open collaborator settings",
+              "url": "https://github.com/playola-radio/playola-radio-ios/settings/access"
+            }
+          },
+          {
+            "requirementId": "greptile",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          },
+          {
+            "requirementId": "agent_instructions",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          },
+          {
+            "requirementId": "qa_section",
+            "status": "fail",
+            "detail": "CLAUDE.md on develop has no “## QA” section.",
+            "step": null
+          },
+          {
+            "requirementId": "demo_environment",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          },
+          {
+            "requirementId": "design_canvas",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          }
+        ],
+        "fixPrompt": "You are working in playola-radio/playola-radio-ios, on a new branch cut from origin/develop.\n\nThe Playola software factory checks every repo it builds in. This repo is missing 1 thing. Add it in one pull request against develop, then stop.\n\n1. QA section\nAdd a “## QA” section to CLAUDE.md. Say how to run the tests and the linter, and how to record proof that a change works (screenshots or recordings saved under qa/ux/).\n\nRead CLAUDE.md first and follow it. Run the tests and the linter before you push."
+      },
+      {
+        "repo": "playola-radio/playola-radio-android",
+        "base": "develop",
+        "baseSha": "4f2a91c",
+        "checkedAt": "2026-12-03T18:37:31.000Z",
+        "checks": [
+          {
+            "requirementId": "marge_watson_push",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          },
+          {
+            "requirementId": "greptile",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          },
+          {
+            "requirementId": "agent_instructions",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          },
+          {
+            "requirementId": "qa_section",
+            "status": "fail",
+            "detail": "CLAUDE.md on develop has no “## QA” section.",
+            "step": null
+          },
+          {
+            "requirementId": "demo_environment",
+            "status": "fail",
+            "detail": "No factory/DEMO.md on develop.",
+            "step": null
+          },
+          {
+            "requirementId": "design_canvas",
+            "status": "fail",
+            "detail": "No .pen file under design/ on develop.",
+            "step": null
+          }
+        ],
+        "fixPrompt": "You are working in playola-radio/playola-radio-android, on a new branch cut from origin/develop.\n\nThe Playola software factory checks every repo it builds in. This repo is missing 3 things. Add all of them in one pull request against develop, then stop.\n\n1. QA section\nAdd a “## QA” section to CLAUDE.md. Say how to run the tests and the linter, and how to record proof that a change works (screenshots or recordings saved under qa/ux/).\n\n2. Demo environment\nAdd factory/DEMO.md. Say how to start the app with demo data in one command, and add a `make demo-env` target that does it.\n\n3. Design canvas\nCreate design/playola-radio-android.pen with the pencil MCP, with one page holding the app's current main screen.\n\nRead CLAUDE.md first and follow it. Run the tests and the linter before you push."
+      },
+      {
+        "repo": "playola-radio/marge-web",
+        "base": "main",
+        "baseSha": "721f9bc",
+        "checkedAt": "2026-12-03T18:41:31.000Z",
+        "checks": [
+          {
+            "requirementId": "marge_watson_push",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          },
+          {
+            "requirementId": "greptile",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          },
+          {
+            "requirementId": "agent_instructions",
+            "status": "fail",
+            "detail": "No CLAUDE.md or AGENTS.md at the root of main.",
+            "step": null
+          },
+          {
+            "requirementId": "qa_section",
+            "status": "fail",
+            "detail": "No CLAUDE.md or AGENTS.md on main to hold a “## QA” section.",
+            "step": null
+          },
+          {
+            "requirementId": "demo_environment",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          },
+          {
+            "requirementId": "design_canvas",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          }
+        ],
+        "fixPrompt": "You are working in playola-radio/marge-web, on a new branch cut from origin/main.\n\nThe Playola software factory checks every repo it builds in. This repo is missing 2 things. Add all of them in one pull request against main, then stop.\n\n1. Agent instructions\nAdd CLAUDE.md at the root. Say what the repo is, how it is laid out, and how to build it, so an agent can work here without asking.\n\n2. QA section\nAdd a “## QA” section to CLAUDE.md. Say how to run the tests and the linter, and how to record proof that a change works (screenshots or recordings saved under qa/ux/).\n\nRead the README first. Run the tests and the linter before you push."
+      },
+      {
+        "repo": "playola-radio/factory",
+        "base": "main",
+        "baseSha": "e5c90d2",
+        "checkedAt": "2026-12-03T18:36:31.000Z",
+        "checks": [
+          {
+            "requirementId": "marge_watson_push",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          },
+          {
+            "requirementId": "greptile",
+            "status": "pass",
+            "detail": null,
+            "step": null
+          },
+          {
+            "requirementId": "agent_instructions",
+            "status": "fail",
+            "detail": "No CLAUDE.md or AGENTS.md at the root of main.",
+            "step": null
+          },
+          {
+            "requirementId": "qa_section",
+            "status": "fail",
+            "detail": "No CLAUDE.md or AGENTS.md on main to hold a “## QA” section.",
+            "step": null
+          },
+          {
+            "requirementId": "demo_environment",
+            "status": "fail",
+            "detail": "No factory/DEMO.md on main.",
+            "step": null
+          }
+        ],
+        "fixPrompt": "You are working in playola-radio/factory, on a new branch cut from origin/main.\n\nThe Playola software factory checks every repo it builds in. This repo is missing 3 things. Add all of them in one pull request against main, then stop.\n\n1. Agent instructions\nAdd CLAUDE.md at the root. Say what the repo is, how it is laid out, and how to build it, so an agent can work here without asking.\n\n2. QA section\nAdd a “## QA” section to CLAUDE.md. Say how to run the tests and the linter, and how to record proof that a change works (screenshots or recordings saved under qa/ux/).\n\n3. Demo environment\nAdd factory/DEMO.md. Say how to start the app with demo data in one command, and add a `make demo-env` target that does it.\n\nRead the README first. Run the tests and the linter before you push."
+      }
+    ]
   },
   "events": [
     {
