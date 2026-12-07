@@ -191,3 +191,27 @@ export async function fetchRepos(): Promise<ReposResponse> {
   );
   return data;
 }
+
+/**
+ * Asks the factory to check a repo. A `201` (a new check) and a `200` (one
+ * already waiting for that repo) both go to the check's page.
+ */
+export async function createRepoCheck(body: {
+  address: string;
+  greptileInstalled: boolean;
+}): Promise<RepoCheck> {
+  const { data } = await axios.post<RepoCheckResponse>(
+    `${serverBaseUrl}/v1/factory/repo-checks`,
+    body,
+    { headers: { Authorization: "Bearer " + readToken() }, timeout: 15_000 },
+  );
+  return data.check;
+}
+
+export async function fetchRepoCheck(id: string): Promise<RepoCheckResponse> {
+  const { data } = await axios.get<RepoCheckResponse>(
+    `${serverBaseUrl}/v1/factory/repo-checks/${encodeURIComponent(id)}`,
+    { headers: { Authorization: "Bearer " + readToken() }, timeout: 15_000 },
+  );
+  return data;
+}

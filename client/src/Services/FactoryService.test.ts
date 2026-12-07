@@ -3,6 +3,8 @@ import {
   fetchBuild,
   fetchBuilds,
   fetchFactorySnapshot,
+  createRepoCheck,
+  fetchRepoCheck,
   fetchRepos,
 } from "./FactoryService";
 import { saveSession } from "../utils/session";
@@ -10,14 +12,19 @@ import { makeToken } from "../test/tokens";
 
 vi.mock("axios", async (importOriginal) => {
   const actual = await importOriginal<typeof import("axios")>();
-  return { ...actual, default: { ...actual.default, get: vi.fn() } };
+  return {
+    ...actual,
+    default: { ...actual.default, get: vi.fn(), post: vi.fn() },
+  };
 });
 
 const get = vi.mocked(axios.get);
+const post = vi.mocked(axios.post);
 
 beforeEach(() => {
   localStorage.clear();
   get.mockReset();
+  post.mockReset();
 });
 
 test("fetchFactorySnapshot sends the stored token with a 15 s timeout and returns the data", async () => {
@@ -93,6 +100,68 @@ test("fetchRepos asks for the repos with the stored token and a 15 s timeout", a
   await expect(fetchRepos()).resolves.toEqual(data);
   expect(get).toHaveBeenCalledWith(
     `${import.meta.env.VITE_SERVER_BASE_URL}/v1/factory/repos`,
+    { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 },
+  );
+});
+
+const check = {
+  id: "6f1d2c8e-0b7a-4c55-9d1e-2a9b3f4c5d6e",
+  repo: "playola-radio/quick-interview-editor",
+  greptileInstalled: true,
+  sentAt: "2026-12-03T16:41:20.000Z",
+  outcome: "checking",
+  result: null,
+};
+
+test("createRepoCheck posts the address and checkbox with the stored token and returns the check", async () => {
+  const token = makeToken();
+  saveSession(token);
+  post.mockResolvedValue({
+    status: 201,
+    data: {
+      check,
+      requirements: [],
+      receivedAt: null,
+      serverNow: "2026-12-03T16:41:20.000Z",
+    },
+  });
+
+  await expect(
+    createRepoCheck({
+      address: "github.com/playola-radio/quick-interview-editor",
+      greptileInstalled: true,
+    }),
+  ).resolves.toEqual(check);
+  expect(post).toHaveBeenCalledWith(
+    `${import.meta.env.VITE_SERVER_BASE_URL}/v1/factory/repo-checks`,
+    {
+      address: "github.com/playola-radio/quick-interview-editor",
+      greptileInstalled: true,
+    },
+    { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 },
+  );
+});
+
+test("fetchRepoCheck asks for one check, encoding its id", async () => {
+  const token = makeToken();
+  saveSession(token);
+  const data = {
+    check,
+    requirements: null,
+    receivedAt: null,
+    serverNow: "2026-12-03T16:41:20.000Z",
+  };
+  get.mockResolvedValue({ data });
+
+  await expect(fetchRepoCheck(check.id)).resolves.toEqual(data);
+  expect(get).toHaveBeenCalledWith(
+    `${import.meta.env.VITE_SERVER_BASE_URL}/v1/factory/repo-checks/${check.id}`,
+    { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 },
+  );
+
+  await fetchRepoCheck("a/b?c");
+  expect(get).toHaveBeenLastCalledWith(
+    `${import.meta.env.VITE_SERVER_BASE_URL}/v1/factory/repo-checks/a%2Fb%3Fc`,
     { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 },
   );
 });
