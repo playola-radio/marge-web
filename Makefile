@@ -1,4 +1,4 @@
-.PHONY: install lint-server test-server build-server prettier-all launch launch-detached terminate logs migrate demo-env demo-env-down demo-pr-push demo-llm-outage demo-llm-restore demo-clear-git-cache
+.PHONY: install lint-server test-server build-server prettier-all launch launch-detached terminate logs migrate demo-env demo-env-down demo-pr-push demo-factory-answer demo-llm-outage demo-llm-restore demo-clear-git-cache
 
 install:
 	npm ci
@@ -48,6 +48,11 @@ DEMO_SERVER = docker compose -p marge-demo -f docker-compose.demo.yml exec -T se
 demo-pr-push:
 	$(DEMO_SERVER) git -C /tmp/marge-pr-reviewer-github/playola-demo/station-scheduler \
 	  update-ref refs/heads/feature/weekly-top-songs refs/pushed-later/feature/weekly-top-songs
+
+# Play the factory machine answering "Add a repo" checks (factory/DEMO.md).
+# Optional: ID=<check id> REPO=<owner/name> [GREPTILE=yes] answers one check.
+demo-factory-answer:
+	node scripts/demo-factory-answer.mjs
 
 demo-llm-outage:
 	$(DEMO_SERVER) touch /tmp/marge-demo-llm-outage
