@@ -151,6 +151,7 @@ export const needsYouDetail = (): BuildDetail => ({
     label: "Needs you",
     role: "attention",
     reason: "Reviews answered. Ready for you to merge.",
+    ownerBlocker: null,
   },
   startedAt: "2026-11-29T14:24:00.000Z",
   lastEventAt: "2026-11-30T04:32:00.000Z",
@@ -170,6 +171,7 @@ export function buildResponse(
 ): BuildResponse {
   return {
     build,
+    answers: [],
     events: [
       {
         id: "e5",

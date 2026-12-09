@@ -63,7 +63,7 @@ export function usePolledLoad<T>(
         navigateRef.current(`/?redirectTo=${page}`, { replace: true });
         return;
       }
-      if (status === 404) {
+      if (status === 400 || status === 404) {
         stopped.current = true;
         setState({ kind: "notFound" });
       } else {

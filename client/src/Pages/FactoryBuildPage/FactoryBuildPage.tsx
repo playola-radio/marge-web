@@ -10,7 +10,7 @@ import {
   Panel,
 } from "../../Components/FactoryPanels/FactoryPanels";
 import { SearchXIcon } from "../../Components/Icons/Icons";
-import { useLoadOnce } from "../../hooks/useLoadOnce";
+import { usePolledLoad } from "../../hooks/usePolledLoad";
 import {
   fetchBuild,
   type BuildDetail,
@@ -27,6 +27,7 @@ import {
   pillClass,
 } from "../../utils/factoryHistory";
 import { ageMs, formatAge, isOutOfDate } from "../../utils/factoryOverview";
+import AnswerSection from "./AnswerSection";
 
 const BASE_CRUMBS: Crumb[] = [
   { label: "Software Factory", to: "/factory" },
@@ -125,7 +126,7 @@ function Timeline({ events }: { events: BuildEvent[] }) {
   );
 }
 
-function Loaded({ data }: { data: BuildResponse }) {
+function Loaded({ data, onSent }: { data: BuildResponse; onSent: () => void }) {
   const { build, snapshotReceivedAt: receivedAt, serverNow } = data;
   const outOfDate =
     build.live !== null && isOutOfDate({ receivedAt, serverNow });
@@ -156,6 +157,12 @@ function Loaded({ data }: { data: BuildResponse }) {
           </p>
         )}
       </div>
+      <AnswerSection
+        runId={build.runId}
+        live={build.live}
+        answers={data.answers}
+        onSent={onSent}
+      />
       <div className="build-page__columns">
         <PullRequests prs={build.prs} />
         <Timeline events={data.events} />
@@ -195,7 +202,11 @@ function Loading() {
 export default function FactoryBuildPage() {
   const { runId = "" } = useParams();
   const load = useCallback(() => fetchBuild(runId), [runId]);
-  const { state, retry } = useLoadOnce(load);
+  const { state, retry } = usePolledLoad(load, {
+    intervalMs: 5_000,
+    keepPolling: (d: BuildResponse) =>
+      d.answers.some((a) => a.status === "sending"),
+  });
 
   const crumbs =
     state.kind === "loaded"
@@ -210,7 +221,7 @@ export default function FactoryBuildPage() {
       />
       <main className="factory__body factory__body--build">
         {state.kind === "loaded" ? (
-          <Loaded data={state.data} />
+          <Loaded data={state.data} onSent={retry} />
         ) : state.kind === "loading" ? (
           <Loading />
         ) : state.kind === "notFound" ? (

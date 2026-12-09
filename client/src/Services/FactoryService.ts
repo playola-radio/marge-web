@@ -86,13 +86,40 @@ export type BuildEvent = {
   type: string;
 };
 
+export type OwnerBlocker = { design: string; pr: number };
+
 export type BuildDetail = Omit<BuildSummary, "live" | "prs"> & {
-  live: { label: string; role: string; reason: string } | null;
+  live: {
+    label: string;
+    role: string;
+    reason: string;
+    ownerBlocker: OwnerBlocker | null;
+  } | null;
   prs: (BuildPullRequest & { searchUrl: string | null })[];
+};
+
+export type AnswerStatus =
+  | "sending"
+  | "no_answer"
+  | "committed"
+  | "not_waiting";
+
+export type BuildAnswer = {
+  id: string;
+  text: string;
+  author: { name: string; email: string };
+  sentAt: string;
+  status: AnswerStatus;
+  branch: string | null;
+  commitSha: string | null;
+  committedAt: string | null;
+  branchUrl: string | null;
+  commitUrl: string | null;
 };
 
 export type BuildResponse = {
   build: BuildDetail;
+  answers: BuildAnswer[];
   events: BuildEvent[];
   snapshotReceivedAt: string | null;
   serverNow: string;
@@ -112,6 +139,19 @@ export async function fetchBuild(runId: string): Promise<BuildResponse> {
     { headers: { Authorization: "Bearer " + readToken() }, timeout: 15_000 },
   );
   return data;
+}
+
+/** Hands the owner's answer to a waiting build; the factory picks it up on its next sync. */
+export async function sendBuildAnswer(
+  runId: string,
+  text: string,
+): Promise<BuildAnswer> {
+  const { data } = await axios.post<{ answer: BuildAnswer }>(
+    `${serverBaseUrl}/v1/factory/builds/${encodeURIComponent(runId)}/answers`,
+    { text },
+    { headers: { Authorization: "Bearer " + readToken() }, timeout: 15_000 },
+  );
+  return data.answer;
 }
 
 export type Requirement = {
