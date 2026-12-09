@@ -138,7 +138,7 @@ export async function fetchBuild(runId: string): Promise<BuildResponse> {
     `${serverBaseUrl}/v1/factory/builds/${encodeURIComponent(runId)}`,
     { headers: { Authorization: "Bearer " + readToken() }, timeout: 15_000 },
   );
-  return data;
+  return { ...data, answers: data.answers ?? [] };
 }
 
 /** Hands the owner's answer to a waiting build; the factory picks it up on its next sync. */

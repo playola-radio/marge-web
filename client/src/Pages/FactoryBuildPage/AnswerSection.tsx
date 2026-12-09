@@ -134,6 +134,7 @@ export default function AnswerSection({
         return;
       }
       setError((code && SEND_ERRORS[code]) || NETWORK_ERROR);
+      if (response?.status === 409) onSent();
     } finally {
       setSubmitting(false);
     }
@@ -147,7 +148,7 @@ export default function AnswerSection({
         Your answer
       </h2>
       {live?.ownerBlocker && (
-        <form className="answer-form" onSubmit={onSubmit} noValidate>
+        <form onSubmit={onSubmit} noValidate>
           <label htmlFor="owner-answer" className="visually-hidden">
             Your answer
           </label>
