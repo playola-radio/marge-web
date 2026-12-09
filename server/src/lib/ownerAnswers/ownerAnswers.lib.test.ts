@@ -1,9 +1,7 @@
 import { assert } from "chai";
 import { MemoryKV } from "../kv/index.js";
 import {
-  ANSWERS_TTL_SECONDS,
   applyAnswerResults,
-  findSending,
   NO_ANSWER_MS,
   OWNER_ANSWERS_KEY,
   readAnswers,
@@ -61,8 +59,7 @@ describe("ownerAnswers", () => {
         return put(key, value, ttl);
       };
       await writeAnswers(kv, [answer(1)]);
-      assert.deepEqual(puts, [[OWNER_ANSWERS_KEY, ANSWERS_TTL_SECONDS]]);
-      assert.strictEqual(ANSWERS_TTL_SECONDS, 7 * 24 * 60 * 60);
+      assert.deepEqual(puts, [[OWNER_ANSWERS_KEY, 7 * 24 * 60 * 60]]);
     });
 
     it("keeps the newest 20", async () => {
@@ -163,18 +160,6 @@ describe("ownerAnswers", () => {
         "sentAt",
         "text",
       ]);
-    });
-  });
-
-  describe("findSending", () => {
-    it("finds only a sending answer of that run", () => {
-      const answers = [
-        answer(1, { runId: uuid(901) }),
-        answer(2, { result: notWaiting }),
-        answer(3, { sentAt: ago(NO_ANSWER_MS) }),
-      ];
-      assert.isUndefined(findSending(answers, RUN, NOW));
-      assert.strictEqual(findSending(answers, uuid(901), NOW)?.id, uuid(1));
     });
   });
 

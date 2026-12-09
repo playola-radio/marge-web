@@ -21,9 +21,9 @@ import {
 } from "../../lib/repoChecks/index.js";
 import {
   applyAnswerResults,
-  findSending,
   MAX_ANSWER_CHARS,
   readAnswers,
+  statusOf,
   viewOf,
   waitingAnswers,
   writeAnswers,
@@ -124,28 +124,19 @@ export const bodyErrors: ErrorRequestHandler = (err, _req, res, next) => {
 };
 
 // The shared JSON parser runs before the route, so a body it cannot read lands here.
-export const repoCheckBodyErrors: ErrorRequestHandler = (
-  err,
-  _req,
-  res,
-  next,
-) => {
-  const type = (err as { type?: unknown } | null)?.type;
-  if (type === "entity.parse.failed") {
-    res.status(400).json({ error: "invalid_address" });
-    return;
-  }
-  next(err);
-};
+const parseFailure =
+  (error: string): ErrorRequestHandler =>
+  (err, _req, res, next) => {
+    const type = (err as { type?: unknown } | null)?.type;
+    if (type === "entity.parse.failed") {
+      res.status(400).json({ error });
+      return;
+    }
+    next(err);
+  };
 
-export const answerBodyErrors: ErrorRequestHandler = (err, _req, res, next) => {
-  const type = (err as { type?: unknown } | null)?.type;
-  if (type === "entity.parse.failed") {
-    res.status(400).json({ error: "invalid_answer" });
-    return;
-  }
-  next(err);
-};
+export const repoCheckBodyErrors = parseFailure("invalid_address");
+export const answerBodyErrors = parseFailure("invalid_answer");
 
 async function readStored(deps: AppDeps): Promise<StoredSnapshot | null> {
   const row = await deps.kv.get(FACTORY_SNAPSHOT_KEY);
@@ -315,7 +306,9 @@ export function createAnswer(deps: AppDeps): RequestHandler {
       }
       const now = Date.now();
       const answers = await readAnswers(deps.kv, now);
-      if (findSending(answers, runId, now)) {
+      if (
+        answers.some((a) => a.runId === runId && statusOf(a, now) === "sending")
+      ) {
         res.status(409).json({ error: "already_pending" });
         return;
       }

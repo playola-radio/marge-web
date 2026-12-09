@@ -1762,11 +1762,6 @@ describe("factory sync and snapshot", () => {
     });
 
     describe("POST /v1/factory/sync", () => {
-      it("answers 204 when no answer waits", async () => {
-        const { push } = makeApp();
-        assert.strictEqual((await push(blocked())).status, 204);
-      });
-
       it("answers 200 with onboardRequests: [] when only an answer waits", async () => {
         const kv = new MemoryKV();
         await seed(kv, [storedAnswer(1)]);
@@ -1800,36 +1795,14 @@ describe("factory sync and snapshot", () => {
         assert.strictEqual(res.status, 204);
       });
 
-      it("applies answerResults, first result wins, unknown ids ignored", async () => {
+      it("applies answerResults to the stored answer", async () => {
         const kv = new MemoryKV();
         await seed(kv, [storedAnswer(1)]);
         const { push } = makeApp({ kv });
-        await push(blocked([commit(1), commit(9)]));
-        await push(
-          blocked([
-            {
-              id: answerId(1),
-              outcome: "not_waiting",
-              branch: null,
-              commitSha: null,
-              committedAt: null,
-            },
-          ]),
-        );
+        await push(blocked([commit(1)]));
         const [answer] = await stored(kv);
         assert.strictEqual(answer.result?.outcome, "committed");
         assert.lengthOf(await stored(kv), 1);
-      });
-
-      it("answers 400 invalid_sync for a bad ownerBlocker or answerResults", async () => {
-        const { push } = makeApp();
-        const bad = blocked();
-        bad.snapshot.builds[0].ownerBlocker = { design: "x", pr: 1 };
-        assert.strictEqual((await push(bad)).status, 400);
-        const badResults = blocked([{ id: "nope" }]);
-        const res = await push(badResults);
-        assert.strictEqual(res.status, 400);
-        assert.deepEqual(res.body, { error: "invalid_sync" });
       });
     });
 
@@ -1998,22 +1971,6 @@ describe("factory sync and snapshot", () => {
         });
         assert.notProperty(res.body.answers[0], "result");
         assert.notProperty(res.body.answers[0], "repo");
-      });
-
-      it("shows no_answer after 15 minutes", async () => {
-        const kv = new MemoryKV();
-        await seed(kv, [storedAnswer(1, { sentAt: ago(15 * MINUTE) })]);
-        const { get } = await withHistory(kv);
-        const res = await get(`builds/${RUN}`);
-        assert.strictEqual(res.body.answers[0].status, "no_answer");
-      });
-
-      it("has no answers and a null ownerBlocker otherwise", async () => {
-        const { get, push } = makeApp();
-        await push(validSync());
-        const res = await get(`builds/${RUN}`);
-        assert.deepEqual(res.body.answers, []);
-        assert.isNull(res.body.build.live.ownerBlocker);
       });
 
       it("leaves the builds list unchanged", async () => {

@@ -9,6 +9,7 @@ import {
 } from "../../Services/FactoryService";
 import { formatStarted } from "../../utils/factoryHistory";
 import { clearSession } from "../../utils/session";
+import { ExternalLink } from "./ExternalLink";
 
 const MAX_CHARS = 16000;
 
@@ -20,21 +21,6 @@ const SEND_ERRORS: Record<string, string> = {
   invalid_answer: `Write an answer first, up to ${MAX_CHARS.toLocaleString("en-US")} characters.`,
 };
 const NETWORK_ERROR = "Couldn't send. Try again.";
-
-function ExternalLink({ href, label }: { href: string; label: string }) {
-  return (
-    <a
-      className="build-pr__link"
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`${label}, opens in a new tab`}
-    >
-      {label}
-      <span aria-hidden="true"> ↗</span>
-    </a>
-  );
-}
 
 function AnswerStatus({ answer }: { answer: BuildAnswer }) {
   switch (answer.status) {

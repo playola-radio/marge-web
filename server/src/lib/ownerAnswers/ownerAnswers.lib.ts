@@ -5,7 +5,7 @@ import type { KV } from "../kv/index.js";
 import type { AnswerResult } from "../factorySync/index.js";
 
 export const OWNER_ANSWERS_KEY = "factory:owner_answers";
-export const ANSWERS_TTL_SECONDS = 7 * 24 * 60 * 60;
+const ANSWERS_TTL_SECONDS = 7 * 24 * 60 * 60;
 const MAX_ANSWERS = 20;
 export const NO_ANSWER_MS = 15 * 60 * 1000;
 export const MAX_ANSWER_CHARS = 16000;
@@ -22,11 +22,7 @@ export interface OwnerAnswer {
   result: Omit<AnswerResult, "id"> | null;
 }
 
-export type AnswerStatus =
-  | "sending"
-  | "no_answer"
-  | "committed"
-  | "not_waiting";
+type AnswerStatus = "sending" | "no_answer" | "committed" | "not_waiting";
 
 /** What the build page shows of one answer. */
 export interface AnswerView {
@@ -43,7 +39,7 @@ export interface AnswerView {
 }
 
 /** An answer as the sync reply hands it to the factory. */
-export type WaitingAnswer = Omit<OwnerAnswer, "repo" | "result">;
+type WaitingAnswer = Omit<OwnerAnswer, "repo" | "result">;
 
 /** The stored answers, newest first, less any sent more than 7 days before `now`. */
 export async function readAnswers(kv: KV, now: number): Promise<OwnerAnswer[]> {
@@ -109,17 +105,6 @@ export function waitingAnswers(
       author,
       sentAt,
     }));
-}
-
-/** An answer for this run the factory may still pick up. */
-export function findSending(
-  answers: OwnerAnswer[],
-  runId: string,
-  now: number,
-): OwnerAnswer | undefined {
-  return answers.find(
-    (a) => a.runId === runId && statusOf(a, now) === "sending",
-  );
 }
 
 export function viewOf(answer: OwnerAnswer, now: number): AnswerView {

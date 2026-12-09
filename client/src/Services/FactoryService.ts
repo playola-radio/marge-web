@@ -86,33 +86,24 @@ export type BuildEvent = {
   type: string;
 };
 
-export type OwnerBlocker = { design: string; pr: number };
-
 export type BuildDetail = Omit<BuildSummary, "live" | "prs"> & {
   live: {
     label: string;
     role: string;
     reason: string;
-    ownerBlocker: OwnerBlocker | null;
+    ownerBlocker: { design: string; pr: number } | null;
   } | null;
   prs: (BuildPullRequest & { searchUrl: string | null })[];
 };
 
-export type AnswerStatus =
-  | "sending"
-  | "no_answer"
-  | "committed"
-  | "not_waiting";
-
 export type BuildAnswer = {
   id: string;
   text: string;
-  author: { name: string; email: string };
+  author: { name: string };
   sentAt: string;
-  status: AnswerStatus;
+  status: "sending" | "no_answer" | "committed" | "not_waiting";
   branch: string | null;
   commitSha: string | null;
-  committedAt: string | null;
   branchUrl: string | null;
   commitUrl: string | null;
 };
@@ -145,13 +136,12 @@ export async function fetchBuild(runId: string): Promise<BuildResponse> {
 export async function sendBuildAnswer(
   runId: string,
   text: string,
-): Promise<BuildAnswer> {
-  const { data } = await axios.post<{ answer: BuildAnswer }>(
+): Promise<void> {
+  await axios.post(
     `${serverBaseUrl}/v1/factory/builds/${encodeURIComponent(runId)}/answers`,
     { text },
     { headers: { Authorization: "Bearer " + readToken() }, timeout: 15_000 },
   );
-  return data.answer;
 }
 
 export type Requirement = {
