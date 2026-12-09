@@ -38,7 +38,12 @@ const event = (
 };
 const prUrl = (n: number) =>
   `https://github.com/playola-radio/playola/pull/${n}`;
-const LIVE = { label: "Needs you", role: "attention", reason: "Merge it." };
+const LIVE = {
+  label: "Needs you",
+  role: "attention",
+  reason: "Merge it.",
+  ownerBlocker: null,
+};
 
 describe("factoryRuns", () => {
   beforeEach(() => {
@@ -408,7 +413,12 @@ describe("factoryRuns", () => {
         [
           [
             uuid(2),
-            { label: "Running", role: "active", reason: "Implementing." },
+            {
+              label: "Running",
+              role: "active",
+              reason: "Implementing.",
+              ownerBlocker: null,
+            },
           ],
         ],
       );

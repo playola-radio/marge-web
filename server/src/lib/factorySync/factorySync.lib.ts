@@ -56,6 +56,26 @@ export type OnboardResult = {
   fixPrompt: string | null;
 };
 
+export interface OwnerBlocker {
+  design: string;
+  pr: number;
+}
+
+export type AnswerResult = { id: string } & (
+  | {
+      outcome: "committed";
+      branch: string;
+      commitSha: string;
+      committedAt: string;
+    }
+  | {
+      outcome: "not_waiting";
+      branch: null;
+      commitSha: null;
+      committedAt: null;
+    }
+);
+
 export interface FactoryBuild {
   runId: string;
   repo: string;
@@ -72,6 +92,7 @@ export interface FactoryBuild {
     url: string | null;
   };
   lastEventAt: string;
+  ownerBlocker?: OwnerBlocker;
   [extra: string]: unknown;
 }
 
@@ -107,6 +128,7 @@ export interface SyncBody {
   events: FactoryEvent[];
   artifacts: FactoryArtifact[];
   onboardResults: OnboardResult[];
+  answerResults: AnswerResult[];
 }
 
 export const FACTORY_SNAPSHOT_KEY = "factory:snapshot";
@@ -118,6 +140,8 @@ const STATUS_KEY = /^[a-z][a-z0-9_]{0,39}$/;
 const BASE_SHA = /^[0-9a-f]{7,40}$/;
 export const REPO_PART = /^[A-Za-z0-9_.-]{1,100}$/;
 const DESIGN_NUMBER = /^\d{3}$/;
+const DESIGN_FOLDER = /^\d{3}-[A-Za-z0-9._-]{1,116}$/;
+const COMMIT_SHA = /^[0-9a-f]{40}$/;
 const MAX_ARTIFACT_BODY_BYTES = 262144;
 
 /** An ISO 8601 UTC time ending `Z` that names a real calendar moment. */
@@ -185,6 +209,15 @@ function isBuildPr(pr: unknown): boolean {
   );
 }
 
+function isOwnerBlocker(value: unknown): boolean {
+  return (
+    isPlainObject(value) &&
+    typeof value.design === "string" &&
+    DESIGN_FOLDER.test(value.design) &&
+    isInt(value.pr, 1)
+  );
+}
+
 function isBuild(b: unknown, statusKeys: Set<unknown>): boolean {
   if (!isPlainObject(b)) return false;
   return (
@@ -201,7 +234,8 @@ function isBuild(b: unknown, statusKeys: Set<unknown>): boolean {
     typeof b.reason === "string" &&
     b.reason.length <= 300 &&
     isBuildPr(b.pr) &&
-    isUtcTime(b.lastEventAt)
+    isUtcTime(b.lastEventAt) &&
+    (b.ownerBlocker === undefined || isOwnerBlocker(b.ownerBlocker))
   );
 }
 
@@ -409,6 +443,29 @@ function parseOnboardResults(
   return allUnique(results.map((r) => r.id)) ? results : null;
 }
 
+function isAnswerResult(value: unknown): value is AnswerResult {
+  if (!isPlainObject(value) || !isUuid(value.id)) return false;
+  const { outcome, branch, commitSha, committedAt } = value;
+  if (outcome === "not_waiting") {
+    return branch === null && commitSha === null && committedAt === null;
+  }
+  return (
+    outcome === "committed" &&
+    isText(branch, 200) &&
+    typeof commitSha === "string" &&
+    COMMIT_SHA.test(commitSha) &&
+    isUtcTime(committedAt)
+  );
+}
+
+function parseAnswerResults(results: unknown): AnswerResult[] | null {
+  if (results === undefined) return [];
+  if (!isArray(results, 0, 20) || !results.every(isAnswerResult)) return null;
+  return allUnique(results.map((r) => (r as AnswerResult).id))
+    ? (results as AnswerResult[])
+    : null;
+}
+
 /**
  * Checks a sync body against every rule in ApiContract.md. Returns `null` when
  * any rule breaks. `catalog` and `snapshot` are kept exactly as sent (unknown
@@ -430,9 +487,18 @@ export function parseSync(body: unknown): SyncBody | null {
   }
   const onboardResults = parseOnboardResults(body.onboardResults, requirements);
   if (!onboardResults) return null;
+  const answerResults = parseAnswerResults(body.answerResults);
+  if (!answerResults) return null;
   const artifacts = parseArtifacts(body.artifacts);
   if (!artifacts) return null;
   const events = parseEvents(body.events, new Set(artifacts.map((a) => a.id)));
   if (!events) return null;
-  return { catalog, snapshot, events, artifacts, onboardResults };
+  return {
+    catalog,
+    snapshot,
+    events,
+    artifacts,
+    onboardResults,
+    answerResults,
+  };
 }

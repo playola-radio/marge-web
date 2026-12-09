@@ -3,6 +3,7 @@ import type { AppDeps } from "../../app.js";
 import { authenticate } from "../middleware/security.js";
 import {
   bodyErrors,
+  createAnswer,
   createRepoCheck,
   getBuild,
   getRepoCheck,
@@ -30,6 +31,7 @@ export function factoryRouter(deps: AppDeps): Router {
   router.get("/snapshot", authenticate, snapshot(deps));
   router.get("/builds", authenticate, listBuilds(deps));
   router.get("/builds/:runId", authenticate, getBuild(deps));
+  router.post("/builds/:runId/answers", authenticate, createAnswer(deps));
   router.get("/repos", authenticate, listRepos(deps));
   router.post("/repo-checks", authenticate, createRepoCheck(deps));
   router.get("/repo-checks/:id", authenticate, getRepoCheck(deps));

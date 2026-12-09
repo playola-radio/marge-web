@@ -397,4 +397,118 @@ describe("parseSync", () => {
       });
     }
   });
+
+  describe("owner answers", () => {
+    const RESULT_ID = "7a2e3d9f-1c8b-4d66-8e2f-3b0c4a5d6e7f";
+    const committed = (over: Json = {}) => ({
+      id: RESULT_ID,
+      outcome: "committed",
+      branch: "factory/003-song-marker-suggestions/pr-2",
+      commitSha: "a".repeat(40),
+      committedAt: "2026-12-09T10:00:00.000Z",
+      ...over,
+    });
+    const notWaiting = (over: Json = {}) => ({
+      id: RESULT_ID,
+      outcome: "not_waiting",
+      branch: null,
+      commitSha: null,
+      committedAt: null,
+      ...over,
+    });
+    const withBlocker = (blocker: unknown): Json => {
+      const body = oldSync();
+      body.catalog.statuses.push({
+        key: "needs_you",
+        label: "Needs you",
+        shortLabel: "You",
+        role: "attention",
+      });
+      body.snapshot.builds = [
+        {
+          runId: "98093cbb-16c0-43a9-b026-cc9b1d91c47a",
+          repo: "playola-radio/playola",
+          designNumber: "003",
+          designName: "Song marker suggestions",
+          status: "needs_you",
+          stages: ["Implement"],
+          currentStage: 0,
+          reason: "Needs owner: pick one.",
+          pr: { position: 1, total: 1, number: null, url: null },
+          lastEventAt: "2026-11-21T18:34:04.801Z",
+          ownerBlocker: blocker,
+        },
+      ];
+      return body;
+    };
+
+    it("accepts a build with an ownerBlocker and keeps it", () => {
+      const blocker = { design: "003-song-marker-suggestions", pr: 2 };
+      const parsed = parseSync(withBlocker(blocker));
+      assert.deepEqual(parsed?.snapshot.builds[0].ownerBlocker, blocker);
+    });
+
+    for (const [name, blocker] of [
+      ["null", null],
+      ["a design with no number", { design: "song", pr: 1 }],
+      ["a design with a slash", { design: "003-a/b", pr: 1 }],
+      ["a pr of 0", { design: "003-song", pr: 0 }],
+      ["a pr that is not whole", { design: "003-song", pr: 1.5 }],
+      ["a missing pr", { design: "003-song" }],
+      ["a string", "003-song"],
+    ] as const) {
+      it(`refuses an ownerBlocker that is ${name}`, () => {
+        assert.isNull(parseSync(withBlocker(blocker)));
+      });
+    }
+
+    it("reads no answerResults as none", () => {
+      assert.deepEqual(parseSync(oldSync())?.answerResults, []);
+    });
+
+    it("accepts both kinds of answerResults", () => {
+      const body = oldSync();
+      const other = notWaiting({ id: "8b3f4e0a-2d9c-4e77-9f30-4c1d5b6e7f80" });
+      body.answerResults = [committed(), other];
+      assert.deepEqual(parseSync(body)?.answerResults, [committed(), other]);
+    });
+
+    for (const [name, result] of [
+      ["a bad id", committed({ id: "nope" })],
+      ["an unknown outcome", committed({ outcome: "done" })],
+      ["a short sha", committed({ commitSha: "abc123" })],
+      ["an upper-case sha", committed({ commitSha: "A".repeat(40) })],
+      ["no branch", committed({ branch: "" })],
+      ["a branch over 200", committed({ branch: "b".repeat(201) })],
+      ["a committedAt with no Z", committed({ committedAt: "2026-12-09" })],
+      ["not_waiting with a branch", notWaiting({ branch: "x" })],
+      ["not_waiting with a sha", notWaiting({ commitSha: "a".repeat(40) })],
+      [
+        "not_waiting with a time",
+        notWaiting({ committedAt: "2026-12-09T10:00:00Z" }),
+      ],
+    ] as const) {
+      it(`refuses an answerResult with ${name}`, () => {
+        const body = oldSync();
+        body.answerResults = [result];
+        assert.isNull(parseSync(body));
+      });
+    }
+
+    it("refuses duplicate ids, more than 20, and a non-array", () => {
+      const dup = oldSync();
+      dup.answerResults = [committed(), notWaiting()];
+      assert.isNull(parseSync(dup));
+      const many = oldSync();
+      many.answerResults = Array.from({ length: 21 }, (_, i) =>
+        notWaiting({
+          id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+        }),
+      );
+      assert.isNull(parseSync(many));
+      const notArray = oldSync();
+      notArray.answerResults = {};
+      assert.isNull(parseSync(notArray));
+    });
+  });
 });
