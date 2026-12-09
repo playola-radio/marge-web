@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-// Plays the factory machine answering "Add a repo" checks in the demo
-// environment (factory/DEMO.md). Never part of the server or the build.
+// Plays the factory machine answering "Add a repo" checks and the owner's
+// answers to a waiting build in the demo environment (factory/DEMO.md). Never
+// part of the server or the build.
 //
 //   make demo-factory-answer
-//     Pushes scripts/demo-seed.json, reads the add requests waiting in the
-//     answer, and pushes the seed again with one answer per request.
+//     Pushes scripts/demo-seed.json, reads the add requests and owner answers
+//     waiting in the reply, and pushes the seed again with one result per item.
+//     An owner answer is reported as committed (a made-up branch and commit).
 //
 //   ID=<check id> REPO=<owner/name> [GREPTILE=yes] make demo-factory-answer
 //     Answers that one check directly (a late answer after "No answer").
@@ -44,13 +46,17 @@ async function push(body) {
     },
     body: JSON.stringify(body),
   });
-  if (res.status === 204) return [];
+  if (res.status === 204) return { onboardRequests: [], ownerAnswers: [] };
   if (res.status !== 200) {
     throw new Error(
       `The demo server answered HTTP ${res.status}: ${await res.text()}`,
     );
   }
-  return (await res.json()).onboardRequests ?? [];
+  const reply = await res.json();
+  return {
+    onboardRequests: reply.onboardRequests ?? [],
+    ownerAnswers: reply.ownerAnswers ?? [],
+  };
 }
 
 const pass = (requirementId) => ({
@@ -160,8 +166,20 @@ function answerFor(request, requirements) {
   };
 }
 
+/** What the factory reports once it has committed an owner answer. */
+function committedResult(answer) {
+  return {
+    id: answer.id,
+    outcome: "committed",
+    branch: `factory/${answer.design}/pr-${answer.pr}`,
+    commitSha: randomBytes(20).toString("hex"),
+    committedAt: new Date().toISOString(),
+  };
+}
+
 async function main() {
   let requests;
+  let ownerAnswers = [];
   if (process.env.ID) {
     if (!process.env.REPO) {
       throw new Error("Give REPO=<owner/name> with ID=<check id>.");
@@ -174,10 +192,10 @@ async function main() {
       },
     ];
   } else {
-    requests = await push(freshSeed());
+    ({ onboardRequests: requests, ownerAnswers } = await push(freshSeed()));
   }
-  if (requests.length === 0) {
-    console.log("No add requests waiting.");
+  if (requests.length === 0 && ownerAnswers.length === 0) {
+    console.log("No add requests or owner answers waiting.");
     return;
   }
 
@@ -192,8 +210,12 @@ async function main() {
     if (added && !known) seed.snapshot.repos.push(added);
   }
   seed.onboardResults = answers.map((a) => a.result);
+  seed.answerResults = ownerAnswers.map(committedResult);
   await push(seed);
   for (const { said } of answers) console.log(`Answered ${said}`);
+  for (const { id, design, pr } of ownerAnswers) {
+    console.log(`Committed owner answer ${id} to factory/${design}/pr-${pr}`);
+  }
 }
 
 main().catch((error) => {

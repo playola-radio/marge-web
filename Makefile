@@ -49,7 +49,8 @@ demo-pr-push:
 	$(DEMO_SERVER) git -C /tmp/marge-pr-reviewer-github/playola-demo/station-scheduler \
 	  update-ref refs/heads/feature/weekly-top-songs refs/pushed-later/feature/weekly-top-songs
 
-# Play the factory machine answering "Add a repo" checks (factory/DEMO.md).
+# Play the factory machine answering "Add a repo" checks and owner answers
+# to a waiting build (factory/DEMO.md).
 # Optional: ID=<check id> REPO=<owner/name> [GREPTILE=yes] answers one check.
 demo-factory-answer:
 	node scripts/demo-factory-answer.mjs

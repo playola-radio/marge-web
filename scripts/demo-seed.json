@@ -106,6 +106,27 @@
           "url": null
         },
         "lastEventAt": "2026-11-21T17:32:10.000Z"
+      },
+      {
+        "runId": "5d2c8a14-3b7e-4f09-8c61-2e9a7b1d4f30",
+        "repo": "playola-radio/playola",
+        "designNumber": "015",
+        "designName": "Station analytics",
+        "status": "needs_you",
+        "stages": ["Implement", "Review gate", "PR open", "Reviewers", "Merge"],
+        "currentStage": 0,
+        "reason": "Needs owner: which analytics provider should the station dashboard use?",
+        "pr": {
+          "position": 1,
+          "total": 1,
+          "number": null,
+          "url": null
+        },
+        "lastEventAt": "2026-11-21T17:50:00.000Z",
+        "ownerBlocker": {
+          "design": "015-station-analytics",
+          "pr": 1
+        }
       }
     ],
     "counts": {
@@ -1287,6 +1308,50 @@
       "design": "012-station-search",
       "pr": null,
       "type": "build refused for space",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "c53877f1-2e21-5493-946e-9cdf56248e02",
+      "runId": "5d2c8a14-3b7e-4f09-8c61-2e9a7b1d4f30",
+      "at": "2026-11-21T17:00:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "015-station-analytics",
+      "pr": null,
+      "type": "design claimed",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "7df01eb8-1845-5fa9-b3f2-0fe74ef897b2",
+      "runId": "5d2c8a14-3b7e-4f09-8c61-2e9a7b1d4f30",
+      "at": "2026-11-21T17:01:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "015-station-analytics",
+      "pr": 1,
+      "type": "pr started",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "f37610af-e97b-55af-886d-b15d4ae80983",
+      "runId": "5d2c8a14-3b7e-4f09-8c61-2e9a7b1d4f30",
+      "at": "2026-11-21T17:40:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "015-station-analytics",
+      "pr": 1,
+      "type": "pr implemented",
+      "details": {},
+      "artifactId": null
+    },
+    {
+      "id": "1c8e564f-e37a-57a2-8fc3-16229be22e6e",
+      "runId": "5d2c8a14-3b7e-4f09-8c61-2e9a7b1d4f30",
+      "at": "2026-11-21T17:50:00.000Z",
+      "repo": "playola-radio/playola",
+      "design": "015-station-analytics",
+      "pr": 1,
+      "type": "pr needs attention",
       "details": {},
       "artifactId": null
     }
