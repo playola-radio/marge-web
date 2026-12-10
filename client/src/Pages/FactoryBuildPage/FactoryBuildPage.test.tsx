@@ -385,12 +385,11 @@ describe("owner answer", () => {
   const answer = (over: Partial<BuildAnswer> = {}): BuildAnswer => ({
     id: "a1",
     text: "Use the blue one.",
-    author: { name: "Owner", email: "owner@example.com" },
+    author: { name: "Owner" },
     sentAt: "2026-11-30T05:00:00.000Z",
     status: "sending",
     branch: null,
     commitSha: null,
-    committedAt: null,
     branchUrl: null,
     commitUrl: null,
     ...over,
