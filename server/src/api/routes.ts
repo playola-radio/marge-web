@@ -10,7 +10,10 @@ import { callbackRouter } from "./callback/index.js";
 import { resultRouter } from "./result/index.js";
 import { authRouter } from "./auth/index.js";
 import { factoryRouter, factorySyncRouter } from "./factory/index.js";
-import { repoCheckBodyErrors } from "./factory/factory.api.js";
+import {
+  answerBodyErrors,
+  repoCheckBodyErrors,
+} from "./factory/factory.api.js";
 import { userRouter } from "./user/index.js";
 import { prReviewerRouter } from "./prReviewer/index.js";
 
@@ -19,6 +22,7 @@ export function addRoutes(app: Express, deps: AppDeps): void {
   app.use("/v1/factory/sync", factorySyncRouter(deps));
   app.use(express.json());
   app.use("/v1/factory/repo-checks", repoCheckBodyErrors);
+  app.use("/v1/factory/builds", answerBodyErrors);
 
   const { windowMs, max } = deps.rateLimit ?? { windowMs: 60_000, max: 30 };
   const limiter = rateLimit({

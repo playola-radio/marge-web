@@ -19,6 +19,17 @@ import {
   writeRequests,
   type OnboardRequest,
 } from "../../lib/repoChecks/index.js";
+import {
+  applyAnswerResults,
+  MAX_ANSWER_CHARS,
+  readAnswers,
+  statusOf,
+  viewOf,
+  waitingAnswers,
+  writeAnswers,
+  type OwnerAnswer,
+} from "../../lib/ownerAnswers/index.js";
+import type { AuthedRequest } from "../middleware/security.js";
 import type { RunEvent } from "../../lib/factoryHistory/index.js";
 import {
   describeRun,
@@ -73,6 +84,10 @@ export function sync(deps: AppDeps): RequestHandler {
       if (applyAnswers(requests, parsed.onboardResults)) {
         await writeRequests(deps.kv, requests);
       }
+      const answers = await readAnswers(deps.kv, now);
+      if (applyAnswerResults(answers, parsed.answerResults)) {
+        await writeAnswers(deps.kv, answers);
+      }
       await deps.kv.put(
         FACTORY_SNAPSHOT_KEY,
         JSON.stringify({
@@ -83,8 +98,12 @@ export function sync(deps: AppDeps): RequestHandler {
         FACTORY_SNAPSHOT_TTL_SECONDS,
       );
       const onboardRequests = waitingRequests(requests, now);
-      if (onboardRequests.length) res.json({ onboardRequests });
-      else res.status(204).end();
+      const ownerAnswers = waitingAnswers(answers, now);
+      if (onboardRequests.length || ownerAnswers.length) {
+        res.json({ onboardRequests, ownerAnswers });
+      } else {
+        res.status(204).end();
+      }
     } catch (err) {
       next(err);
     }
@@ -105,19 +124,19 @@ export const bodyErrors: ErrorRequestHandler = (err, _req, res, next) => {
 };
 
 // The shared JSON parser runs before the route, so a body it cannot read lands here.
-export const repoCheckBodyErrors: ErrorRequestHandler = (
-  err,
-  _req,
-  res,
-  next,
-) => {
-  const type = (err as { type?: unknown } | null)?.type;
-  if (type === "entity.parse.failed") {
-    res.status(400).json({ error: "invalid_address" });
-    return;
-  }
-  next(err);
-};
+const parseFailure =
+  (error: string): ErrorRequestHandler =>
+  (err, _req, res, next) => {
+    const type = (err as { type?: unknown } | null)?.type;
+    if (type === "entity.parse.failed") {
+      res.status(400).json({ error });
+      return;
+    }
+    next(err);
+  };
+
+export const repoCheckBodyErrors = parseFailure("invalid_address");
+export const answerBodyErrors = parseFailure("invalid_answer");
 
 async function readStored(deps: AppDeps): Promise<StoredSnapshot | null> {
   const row = await deps.kv.get(FACTORY_SNAPSHOT_KEY);
@@ -228,8 +247,14 @@ export function getBuild(deps: AppDeps): RequestHandler {
         return;
       }
       const live = inFlightStatuses(stored).get(runId) ?? null;
+      const now = Date.now();
+      const answers = (await readAnswers(deps.kv, now))
+        .filter((a) => a.runId === runId)
+        .sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt))
+        .map((a) => viewOf(a, now));
       const body: BuildResponse = {
         build: describeRun(events, live),
+        answers,
         events: sortRunEvents(events)
           .reverse()
           .map(({ id, at, pr, type }) => ({ id, at, pr, type })),
@@ -237,6 +262,69 @@ export function getBuild(deps: AppDeps): RequestHandler {
         serverNow: new Date().toISOString(),
       };
       res.json(body);
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+function signedInAuthor(req: AuthedRequest): OwnerAnswer["author"] {
+  const claims = typeof req.auth === "object" ? req.auth : {};
+  const email = typeof claims.email === "string" ? claims.email : "";
+  const name =
+    typeof claims.name === "string" && claims.name ? claims.name : email;
+  return { name: name.slice(0, 100), email: email.slice(0, 200) };
+}
+
+/** The build page's answer form: stores an answer for the factory's next push to pick up. */
+export function createAnswer(deps: AppDeps): RequestHandler {
+  return async (req, res, next) => {
+    const { runId } = req.params;
+    if (!isUuid(runId)) {
+      res.status(400).json({ error: "invalid_run_id" });
+      return;
+    }
+    const body: unknown = req.body;
+    const text = isPlainObject(body) ? body.text : undefined;
+    if (
+      typeof text !== "string" ||
+      text.trim().length === 0 ||
+      text.trim().length > MAX_ANSWER_CHARS
+    ) {
+      res.status(400).json({ error: "invalid_answer" });
+      return;
+    }
+    try {
+      const stored = await readStored(deps);
+      const build = stored?.snapshot.builds.find((b) => b.runId === runId);
+      const status = stored?.catalog.statuses.find(
+        (s) => s.key === build?.status,
+      );
+      if (!build?.ownerBlocker || status?.role === "complete") {
+        res.status(409).json({ error: "not_waiting" });
+        return;
+      }
+      const now = Date.now();
+      const answers = await readAnswers(deps.kv, now);
+      if (
+        answers.some((a) => a.runId === runId && statusOf(a, now) === "sending")
+      ) {
+        res.status(409).json({ error: "already_pending" });
+        return;
+      }
+      const answer: OwnerAnswer = {
+        id: randomUUID(),
+        runId,
+        repo: build.repo,
+        design: build.ownerBlocker.design,
+        pr: build.ownerBlocker.pr,
+        text: text.trim(),
+        author: signedInAuthor(req as AuthedRequest),
+        sentAt: new Date(now).toISOString(),
+        result: null,
+      };
+      await writeAnswers(deps.kv, [answer, ...answers]);
+      res.status(201).json({ answer: viewOf(answer, now) });
     } catch (err) {
       next(err);
     }

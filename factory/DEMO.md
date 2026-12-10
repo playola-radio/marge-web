@@ -224,6 +224,23 @@ when there are none). The check's page updates by itself within 5 s.
 Each run starts from the seed, so only the repos added by the latest run stay listed on Repos. `make demo-env`
 also checks `GET /v1/factory/repo-checks/<id>` answers (404 for no such check, not 503) before it reports ready.
 
+### Answering a waiting build (owner answers)
+
+The sample data has a third build, **015 Station analytics**, that is `needs_you` with an owner blocker. Open it
+from **History** (or **/factory**): its page shows **Your answer**, a box with a note not to paste secrets, and
+**Send**. Send an answer: it appears in the list as "Sent — waiting for the factory to pick it up", and **Send**
+stays disabled while it waits. Then play the factory machine:
+
+```bash
+make demo-factory-answer
+```
+
+It reads the owner answers waiting in the sync reply and pushes the seed again with each one reported as
+`committed` (a made-up branch and commit). The build page updates by itself within 5 s to "Committed to
+factory/015-station-analytics/pr-1" with a branch and a commit link, and the box is usable again. Leave it for 15
+minutes and the answer reads "The factory hasn't picked this up in 15 minutes — is it running?". Only the sample
+data has this build; a production copy shows the box only for a build the real factory reports as waiting.
+
 ## Data
 
 **With `MARGE_PROD_DATABASE_URL` set: a read-only copy of production.** Render has no read replica for this

@@ -1643,6 +1643,69 @@ button {
   overflow-wrap: anywhere;
 }
 
+.build-page__answers {
+  max-width: 640px;
+}
+
+.answer-form__input {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--sky);
+  border-radius: 10px;
+  outline: none;
+  background: #0b1429;
+  color: var(--cream);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 22px;
+  resize: vertical;
+}
+
+.answer-form__input:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sky) 25%, transparent);
+}
+
+.answer-form__input::placeholder {
+  color: var(--dim);
+}
+
+.answer-form__actions {
+  margin-top: 14px;
+}
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+}
+
+.answer__meta {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.answer__text {
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.answer__status {
+  color: var(--text-lede);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.answer__status--committed {
+  color: var(--sky);
+}
+
+.answer__status--no_answer,
+.answer__status--not_waiting {
+  color: var(--sun);
+}
+
 .build-page__columns {
   display: grid;
   grid-template-columns: 480px minmax(0, 1fr);
@@ -1668,13 +1731,18 @@ button {
   font-size: 14px;
 }
 
-.build-pr-list {
+.build-pr-list,
+.answer-list {
   margin: 0;
   padding: 0;
   border: 1px solid #ffffff14;
   border-radius: 8px;
   background: color-mix(in srgb, #ffffff 3%, var(--surface));
   list-style: none;
+}
+
+.answer-list {
+  margin-top: 16px;
 }
 
 .build-pr {
@@ -1685,7 +1753,8 @@ button {
   padding: 12px 16px;
 }
 
-.build-pr + .build-pr {
+.build-pr + .build-pr,
+.answer + .answer {
   border-top: 1px solid #ffffff14;
 }
 
@@ -1873,7 +1942,8 @@ button {
     row-gap: 20px;
   }
 
-  .build-pr {
+  .build-pr,
+  .answer {
     padding: 12px 14px;
   }
 

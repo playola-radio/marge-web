@@ -15,15 +15,19 @@ import {
   needsYouDetail,
   receivedAgo,
 } from "../../test/factoryHistoryFixtures";
-import type { BuildResponse } from "../../Services/FactoryService";
+import type { BuildAnswer, BuildResponse } from "../../Services/FactoryService";
 
 vi.mock("@react-oauth/google", () => import("../../test/googleOAuthMock"));
 vi.mock("axios", async (importOriginal) => {
   const actual = await importOriginal<typeof import("axios")>();
-  return { ...actual, default: { ...actual.default, get: vi.fn() } };
+  return {
+    ...actual,
+    default: { ...actual.default, get: vi.fn(), post: vi.fn() },
+  };
 });
 
 const get = vi.mocked(axios.get);
+const post = vi.mocked(axios.post);
 const plain = (text: string | null) => (text ?? "").replace(/\u202f/g, " ");
 const ABANDONED_PATH = `/factory/builds/${READ_ABANDONED}`;
 const NEEDS_YOU_PATH = `/factory/builds/${STATION_REQS}`;
@@ -31,6 +35,7 @@ const NEEDS_YOU_PATH = `/factory/builds/${STATION_REQS}`;
 beforeEach(() => {
   localStorage.clear();
   get.mockReset();
+  post.mockReset();
   saveSession(makeToken({ email: "brian@playola.fm" }));
 });
 
@@ -79,7 +84,12 @@ describe("title", () => {
 
   test("an empty reason shows nothing", async () => {
     const build = needsYouDetail();
-    build.live = { label: "Running", role: "active", reason: "" };
+    build.live = {
+      label: "Running",
+      role: "active",
+      reason: "",
+      ownerBlocker: null,
+    };
     await renderLoaded(buildResponse(build));
     expect(screen.queryByTestId("build-reason")).toBeNull();
   });
@@ -362,5 +372,212 @@ describe("session", () => {
     expect(window.location.search).toBe(
       `?redirectTo=${encodeURIComponent(ABANDONED_PATH)}`,
     );
+  });
+});
+
+describe("owner answer", () => {
+  const BLOCKER = { design: "001-remove-station-requirements", pr: 1 };
+  const waitingBuild = () => {
+    const build = needsYouDetail();
+    build.live = { ...build.live!, ownerBlocker: BLOCKER };
+    return build;
+  };
+  const answer = (over: Partial<BuildAnswer> = {}): BuildAnswer => ({
+    id: "a1",
+    text: "Use the blue one.",
+    author: { name: "Owner" },
+    sentAt: "2026-11-30T05:00:00.000Z",
+    status: "sending",
+    branch: null,
+    commitSha: null,
+    branchUrl: null,
+    commitUrl: null,
+    ...over,
+  });
+  const withAnswers = (answers: BuildAnswer[], build = waitingBuild()) => ({
+    ...buildResponse(build),
+    answers,
+  });
+  const box = () => screen.getByRole("textbox", { name: "Your answer" });
+  const send = () => screen.getByRole("button", { name: /Send/ });
+  const status = () => plain(screen.getByTestId("answer-status").textContent);
+
+  test("the form shows only when the build carries an ownerBlocker", async () => {
+    await renderLoaded(buildResponse(needsYouDetail()));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByText("Your answer")).toBeNull();
+  });
+
+  test("the form shows with its secrets note when there is an ownerBlocker", async () => {
+    await renderLoaded(withAnswers([]));
+    expect(box()).toBeInTheDocument();
+    expect(
+      screen.getByText(/never paste secrets/, { exact: false }),
+    ).toBeInTheDocument();
+    expect(send()).toBeDisabled();
+  });
+
+  test("Send posts the trimmed text, clears the box and reloads", async () => {
+    const data = withAnswers([]);
+    await renderLoaded(data);
+    post.mockResolvedValue({ data: { answer: answer() } });
+    get.mockResolvedValue({ data: withAnswers([answer()]) });
+    fireEvent.change(box(), { target: { value: "  Use the blue one. " } });
+    fireEvent.click(send());
+    await screen.findByTestId("answer-status");
+    expect(post).toHaveBeenCalledWith(
+      expect.stringContaining(`/v1/factory/builds/${data.build.runId}/answers`),
+      { text: "Use the blue one." },
+      expect.anything(),
+    );
+    expect(box()).toHaveValue("");
+    expect(status()).toBe("Sent — waiting for the factory to pick it up");
+  });
+
+  test("Send is disabled while an answer is sending", async () => {
+    await renderLoaded(withAnswers([answer()]));
+    fireEvent.change(box(), { target: { value: "More" } });
+    expect(send()).toBeDisabled();
+  });
+
+  test("Send is disabled while the request is in flight", async () => {
+    await renderLoaded(withAnswers([]));
+    post.mockReturnValue(new Promise(() => {}));
+    fireEvent.change(box(), { target: { value: "Yes" } });
+    fireEvent.click(send());
+    expect(await screen.findByText("Sending…")).toBeInTheDocument();
+    expect(send()).toBeDisabled();
+  });
+
+  test("a committed answer links its branch and commit", async () => {
+    await renderLoaded(
+      withAnswers([
+        answer({
+          status: "committed",
+          branch: "factory/001-x/pr-1",
+          commitSha: "abcdef1234567890abcdef1234567890abcdef12",
+          branchUrl:
+            "https://github.com/playola-radio/playola/tree/factory/001-x/pr-1",
+          commitUrl:
+            "https://github.com/playola-radio/playola/commit/abcdef1234567890abcdef1234567890abcdef12",
+        }),
+      ]),
+    );
+    expect(status()).toBe(
+      "Committed to factory/001-x/pr-1 ↗ · Commit abcdef1 ↗. The factory retries on its next pass.",
+    );
+    expect(
+      screen.getByRole("link", {
+        name: "factory/001-x/pr-1, opens in a new tab",
+      }),
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/playola-radio/playola/tree/factory/001-x/pr-1",
+    );
+    expect(
+      screen.getByRole("link", { name: "Commit abcdef1, opens in a new tab" }),
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/playola-radio/playola/commit/abcdef1234567890abcdef1234567890abcdef12",
+    );
+    expect(send()).toBeDisabled();
+    fireEvent.change(box(), { target: { value: "Again" } });
+    expect(send()).toBeEnabled();
+  });
+
+  test("a not_waiting answer says so", async () => {
+    await renderLoaded(withAnswers([answer({ status: "not_waiting" })]));
+    expect(status()).toBe(
+      "The factory says this build was no longer waiting for an answer",
+    );
+  });
+
+  test("a no_answer answer says so and the form is usable again", async () => {
+    await renderLoaded(withAnswers([answer({ status: "no_answer" })]));
+    expect(status()).toBe(
+      "The factory hasn't picked this up in 15 minutes — is it running?",
+    );
+    fireEvent.change(box(), { target: { value: "Again" } });
+    expect(send()).toBeEnabled();
+  });
+
+  test("answers stay listed, newest first, after the blocker clears", async () => {
+    await renderLoaded(
+      withAnswers(
+        [
+          answer({ id: "a2", text: "Second", status: "committed" }),
+          answer({ id: "a1", text: "First", status: "not_waiting" }),
+        ],
+        needsYouDetail(),
+      ),
+    );
+    expect(screen.queryByRole("textbox")).toBeNull();
+    const items = within(
+      screen.getByRole("list", { name: "Your answers" }),
+    ).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("Second");
+    expect(items[1]).toHaveTextContent("First");
+  });
+
+  test.each([
+    [
+      409,
+      "not_waiting",
+      "The factory says this build isn't waiting for an answer any more.",
+    ],
+    [
+      409,
+      "already_pending",
+      "An answer is already on its way to the factory. Wait for it to be picked up.",
+    ],
+    [400, "invalid_answer", "Write an answer first, up to 16,000 characters."],
+  ])("a %s %s shows its message inline", async (statusCode, code, message) => {
+    await renderLoaded(withAnswers([]));
+    post.mockRejectedValue(httpError(statusCode, { error: code }));
+    fireEvent.change(box(), { target: { value: "Yes" } });
+    fireEvent.click(send());
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(box()).toHaveValue("Yes");
+  });
+
+  test("a network failure shows a retry message and keeps the text", async () => {
+    await renderLoaded(withAnswers([]));
+    post.mockRejectedValue(networkError());
+    fireEvent.change(box(), { target: { value: "Yes" } });
+    fireEvent.click(send());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't send. Try again.",
+    );
+    expect(box()).toHaveValue("Yes");
+    expect(send()).toBeEnabled();
+  });
+
+  test("a 401 sends the owner to sign in", async () => {
+    await renderLoaded(withAnswers([]));
+    post.mockRejectedValue(httpError(401, { error: "unauthorized" }));
+    fireEvent.change(box(), { target: { value: "Yes" } });
+    fireEvent.click(send());
+    await vi.waitFor(() => expect(window.location.pathname).toBe("/"));
+  });
+
+  test("polls every 5 s while an answer is sending, then stops", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await renderLoaded(withAnswers([answer()]));
+      const calls = get.mock.calls.length;
+      get.mockResolvedValue({
+        data: withAnswers([answer({ status: "committed", branch: "b" })]),
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+      expect(get.mock.calls.length).toBe(calls + 1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(get.mock.calls.length).toBe(calls + 1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

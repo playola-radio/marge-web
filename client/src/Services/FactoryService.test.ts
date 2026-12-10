@@ -67,7 +67,7 @@ test("fetchBuilds asks for the history with the stored token and a 15 s timeout"
 test("fetchBuild asks for one build, encoding its id", async () => {
   const token = makeToken();
   saveSession(token);
-  const data = { build: {}, events: [] };
+  const data = { build: {}, events: [], answers: [] };
   get.mockResolvedValue({ data });
 
   await expect(

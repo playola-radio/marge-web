@@ -7,6 +7,10 @@ import { loadConfig } from "../../lib/config/index.js";
 import { MemoryKV } from "../../lib/kv/index.js";
 import { MemoryFactoryHistory } from "../../lib/factoryHistory/index.js";
 import {
+  OWNER_ANSWERS_KEY,
+  type OwnerAnswer,
+} from "../../lib/ownerAnswers/index.js";
+import {
   ONBOARD_REQUESTS_KEY,
   type OnboardRequest,
 } from "../../lib/repoChecks/index.js";
@@ -1030,6 +1034,7 @@ describe("factory sync and snapshot", () => {
         const { serverNow, ...rest } = res.body;
         assert.isAtLeast(Date.parse(serverNow), Date.parse(receivedAt));
         assert.deepEqual(rest, {
+          answers: [],
           build: {
             runId: LIVE_RUN,
             repo: "playola-radio/playola",
@@ -1039,6 +1044,7 @@ describe("factory sync and snapshot", () => {
               label: "Needs you",
               role: "attention",
               reason: "Reviews answered. Ready for you to merge.",
+              ownerBlocker: null,
             },
             startedAt: "2026-11-27T16:15:00.000Z",
             lastEventAt: "2026-11-28T01:55:12.301Z",
@@ -1084,6 +1090,7 @@ describe("factory sync and snapshot", () => {
         const [claimed, merged1, merged2, started3, abandoned] =
           sent.events.slice(2);
         assert.deepEqual(rest, {
+          answers: [],
           build: {
             runId: ENDED_RUN,
             repo: "playola-radio/marge-web",
@@ -1293,6 +1300,7 @@ describe("factory sync and snapshot", () => {
           assert.strictEqual(res.status, 200);
           assert.deepEqual(res.body, {
             onboardRequests: [waiting(older), waiting(newer)],
+            ownerAnswers: [],
           });
         }
       });
@@ -1710,6 +1718,269 @@ describe("factory sync and snapshot", () => {
           assert.strictEqual(res.status, 404);
           assert.deepEqual(res.body, { error: "not_found" });
         }
+      });
+    });
+  });
+
+  describe("owner answers", () => {
+    const RUN = "98093cbb-16c0-43a9-b026-cc9b1d91c47a";
+    const BLOCKER = { design: "014-recorded-shows", pr: 2 };
+    const MINUTE = 60_000;
+    const answerId = (n: number) =>
+      `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+    const blocked = (results: Json[] = []): Json => {
+      const body = validSync();
+      body.snapshot.builds[0].ownerBlocker = BLOCKER;
+      body.answerResults = results;
+      return body;
+    };
+    const storedAnswer = (n: number, over: Partial<OwnerAnswer> = {}) =>
+      ({
+        id: answerId(n),
+        runId: RUN,
+        repo: "playola-radio/playola",
+        design: BLOCKER.design,
+        pr: BLOCKER.pr,
+        text: `Answer ${n}`,
+        author: { name: "Owner", email: "owner@example.com" },
+        sentAt: ago(MINUTE),
+        result: null,
+        ...over,
+      }) as OwnerAnswer;
+    const seed = (kv: MemoryKV, answers: OwnerAnswer[]) =>
+      kv.put(OWNER_ANSWERS_KEY, JSON.stringify(answers), 600);
+    const stored = async (kv: MemoryKV): Promise<OwnerAnswer[]> =>
+      JSON.parse((await kv.get(OWNER_ANSWERS_KEY)) ?? "[]");
+    const commit = (n: number) => ({
+      id: answerId(n),
+      outcome: "committed",
+      branch: "factory/014-recorded-shows/pr-2",
+      commitSha: "b".repeat(40),
+      committedAt: "2026-12-09T10:00:00.000Z",
+    });
+
+    describe("POST /v1/factory/sync", () => {
+      it("answers 200 with onboardRequests: [] when only an answer waits", async () => {
+        const kv = new MemoryKV();
+        await seed(kv, [storedAnswer(1)]);
+        const { push } = makeApp({ kv });
+        const res = await push(blocked());
+        assert.strictEqual(res.status, 200);
+        assert.deepEqual(res.body, {
+          onboardRequests: [],
+          ownerAnswers: [
+            {
+              id: answerId(1),
+              runId: RUN,
+              design: BLOCKER.design,
+              pr: BLOCKER.pr,
+              text: "Answer 1",
+              author: { name: "Owner", email: "owner@example.com" },
+              sentAt: (await stored(kv))[0].sentAt,
+            },
+          ],
+        });
+      });
+
+      it("leaves out answers with a result or older than 15 minutes", async () => {
+        const kv = new MemoryKV();
+        await seed(kv, [
+          storedAnswer(1, { sentAt: ago(15 * MINUTE) }),
+          storedAnswer(2),
+        ]);
+        const { push } = makeApp({ kv });
+        const res = await push(blocked([commit(2)]));
+        assert.strictEqual(res.status, 204);
+      });
+
+      it("applies answerResults to the stored answer", async () => {
+        const kv = new MemoryKV();
+        await seed(kv, [storedAnswer(1)]);
+        const { push } = makeApp({ kv });
+        await push(blocked([commit(1)]));
+        const [answer] = await stored(kv);
+        assert.strictEqual(answer.result?.outcome, "committed");
+        assert.lengthOf(await stored(kv), 1);
+      });
+    });
+
+    describe("POST /v1/factory/builds/:runId/answers", () => {
+      async function ready() {
+        const app = makeApp();
+        await app.push(blocked());
+        return app;
+      }
+
+      it("stores the answer with the snapshot's design, pr and repo and the signed-in author", async () => {
+        const { post, kv } = await ready();
+        const res = await post(`builds/${RUN}/answers`, {
+          text: "  Use the blue one.  ",
+          design: "999-evil",
+          repo: "evil/repo",
+        });
+        assert.strictEqual(res.status, 201);
+        assert.deepInclude(res.body.answer, {
+          text: "Use the blue one.",
+          author: { name: "Owner", email: "owner@example.com" },
+          status: "sending",
+          branch: null,
+          commitSha: null,
+          committedAt: null,
+          branchUrl: null,
+          commitUrl: null,
+        });
+        assert.match(res.body.answer.id, /^[0-9a-f-]{36}$/);
+        const [row] = await stored(kv);
+        assert.deepInclude(row, {
+          runId: RUN,
+          repo: "playola-radio/playola",
+          design: BLOCKER.design,
+          pr: BLOCKER.pr,
+          result: null,
+        });
+      });
+
+      it("hands the stored answer to the next sync", async () => {
+        const { post, push } = await ready();
+        const created = await post(`builds/${RUN}/answers`, { text: "Yes" });
+        const res = await push(blocked());
+        assert.strictEqual(res.status, 200);
+        assert.deepEqual(res.body.onboardRequests, []);
+        assert.strictEqual(res.body.ownerAnswers[0].id, created.body.answer.id);
+      });
+
+      it("answers 400 invalid_run_id for a non-uuid", async () => {
+        const { post } = await ready();
+        const res = await post("builds/abc/answers", { text: "Yes" });
+        assert.strictEqual(res.status, 400);
+        assert.deepEqual(res.body, { error: "invalid_run_id" });
+      });
+
+      for (const [name, body] of [
+        ["a missing body", undefined],
+        ["a number", { text: 5 }],
+        ["blank text", { text: "   " }],
+        ["16001 characters", { text: "a".repeat(16001) }],
+      ] as const) {
+        it(`answers 400 invalid_answer for ${name}`, async () => {
+          const { post, kv } = await ready();
+          const res = await post(`builds/${RUN}/answers`, body);
+          assert.strictEqual(res.status, 400);
+          assert.deepEqual(res.body, { error: "invalid_answer" });
+          assert.isNull(await kv.get(OWNER_ANSWERS_KEY));
+        });
+      }
+
+      it("accepts exactly 16000 characters", async () => {
+        const { post } = await ready();
+        const res = await post(`builds/${RUN}/answers`, {
+          text: "a".repeat(16000),
+        });
+        assert.strictEqual(res.status, 201);
+      });
+
+      it("answers 400 invalid_answer for malformed JSON", async () => {
+        const { post } = await ready();
+        const res = await post(`builds/${RUN}/answers`)
+          .set("Content-Type", "application/json")
+          .send("{nope");
+        assert.strictEqual(res.status, 400);
+        assert.deepEqual(res.body, { error: "invalid_answer" });
+      });
+
+      it("answers 409 not_waiting for a build with no ownerBlocker", async () => {
+        const { post, push } = makeApp();
+        await push(validSync());
+        const res = await post(`builds/${RUN}/answers`, { text: "Yes" });
+        assert.strictEqual(res.status, 409);
+        assert.deepEqual(res.body, { error: "not_waiting" });
+      });
+
+      it("answers 409 not_waiting for an unknown run and before any push", async () => {
+        const { post } = makeApp();
+        const res = await post(`builds/${RUN}/answers`, { text: "Yes" });
+        assert.strictEqual(res.status, 409);
+        assert.deepEqual(res.body, { error: "not_waiting" });
+      });
+
+      it("answers 409 already_pending while an answer is sending", async () => {
+        const { post } = await ready();
+        await post(`builds/${RUN}/answers`, { text: "One" });
+        const res = await post(`builds/${RUN}/answers`, { text: "Two" });
+        assert.strictEqual(res.status, 409);
+        assert.deepEqual(res.body, { error: "already_pending" });
+      });
+
+      it("allows a new answer once the last has a result or went unanswered", async () => {
+        const kv = new MemoryKV();
+        await seed(kv, [
+          storedAnswer(1, { result: commit(1) }),
+          storedAnswer(2, { sentAt: ago(16 * MINUTE) }),
+        ]);
+        const { post, push } = makeApp({ kv });
+        await push(blocked());
+        const res = await post(`builds/${RUN}/answers`, { text: "Again" });
+        assert.strictEqual(res.status, 201);
+        assert.lengthOf(await stored(kv), 3);
+      });
+
+      it("answers 401 without a marge token", async () => {
+        const { post } = await ready();
+        const res = await post(`builds/${RUN}/answers`, { text: "Yes" }, null);
+        assert.strictEqual(res.status, 401);
+      });
+    });
+
+    describe("GET /v1/factory/builds/:runId", () => {
+      const withHistory = async (kv: MemoryKV) => {
+        const app = makeApp({ kv });
+        const body = blocked();
+        await app.push(body);
+        return app;
+      };
+
+      it("shows the ownerBlocker and this run's answers, newest first, with links", async () => {
+        const kv = new MemoryKV();
+        await seed(kv, [
+          storedAnswer(1, { sentAt: ago(30 * MINUTE), result: commit(1) }),
+          storedAnswer(2, { sentAt: ago(2 * MINUTE) }),
+          storedAnswer(3, { runId: answerId(500) }),
+        ]);
+        const { get } = await withHistory(kv);
+        const res = await get(`builds/${RUN}`);
+        assert.strictEqual(res.status, 200);
+        assert.deepEqual(res.body.build.live.ownerBlocker, BLOCKER);
+        assert.deepEqual(
+          res.body.answers.map((a: Json) => [a.id, a.status]),
+          [
+            [answerId(2), "sending"],
+            [answerId(1), "committed"],
+          ],
+        );
+        assert.deepInclude(res.body.answers[1], {
+          branch: "factory/014-recorded-shows/pr-2",
+          commitSha: "b".repeat(40),
+          committedAt: "2026-12-09T10:00:00.000Z",
+          branchUrl:
+            "https://github.com/playola-radio/playola/tree/factory/014-recorded-shows/pr-2",
+          commitUrl: `https://github.com/playola-radio/playola/commit/${"b".repeat(40)}`,
+        });
+        assert.notProperty(res.body.answers[0], "result");
+        assert.notProperty(res.body.answers[0], "repo");
+      });
+
+      it("leaves the builds list unchanged", async () => {
+        const kv = new MemoryKV();
+        await seed(kv, [storedAnswer(1)]);
+        const { get } = await withHistory(kv);
+        const res = await get("builds");
+        assert.deepEqual(res.body.inFlight[0].live, {
+          label: "Needs you",
+          role: "attention",
+        });
+        assert.notProperty(res.body, "answers");
       });
     });
   });

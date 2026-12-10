@@ -1,5 +1,10 @@
+import type { AnswerView } from "../ownerAnswers/index.js";
 import type { RunEvent } from "../factoryHistory/index.js";
-import type { FactoryCatalog, FactorySnapshot } from "../factorySync/index.js";
+import type {
+  FactoryCatalog,
+  FactorySnapshot,
+  OwnerBlocker,
+} from "../factorySync/index.js";
 
 // How a build is described from its recorded events: ApiContract.md of design
 // 005, "How a build is described". Both reads use these rules.
@@ -22,6 +27,7 @@ export interface LiveStatus {
   label: string;
   role: string;
   reason: string;
+  ownerBlocker: OwnerBlocker | null;
 }
 
 export interface BuildDetail {
@@ -36,7 +42,7 @@ export interface BuildDetail {
 }
 
 export type BuildSummary = Omit<BuildDetail, "live" | "prs"> & {
-  live: Omit<LiveStatus, "reason"> | null;
+  live: Omit<LiveStatus, "reason" | "ownerBlocker"> | null;
   prs: Omit<RunPullRequest, "searchUrl">[];
 };
 
@@ -52,6 +58,7 @@ export type BuildEvent = Pick<RunEvent, "id" | "at" | "pr" | "type">;
 
 export interface BuildResponse {
   build: BuildDetail;
+  answers: AnswerView[];
   events: BuildEvent[];
   snapshotReceivedAt: string | null;
   serverNow: string;
@@ -189,7 +196,12 @@ export function inFlightStatuses(
   return new Map(
     inFlight.map(({ build, status: { label, role } }) => [
       build.runId,
-      { label, role, reason: build.reason },
+      {
+        label,
+        role,
+        reason: build.reason,
+        ownerBlocker: build.ownerBlocker ?? null,
+      },
     ]),
   );
 }
