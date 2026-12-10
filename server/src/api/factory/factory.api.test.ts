@@ -1883,9 +1883,7 @@ describe("factory sync and snapshot", () => {
 
       it("answers 400 invalid_answer for malformed JSON", async () => {
         const { post } = await ready();
-        const res = await request(post(`builds/${RUN}/answers`).app)
-          .post(`/v1/factory/builds/${RUN}/answers`)
-          .set("Authorization", `Bearer ${margeToken()}`)
+        const res = await post(`builds/${RUN}/answers`)
           .set("Content-Type", "application/json")
           .send("{nope");
         assert.strictEqual(res.status, 400);
