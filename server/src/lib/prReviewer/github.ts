@@ -9,7 +9,7 @@ import jwt from "jsonwebtoken";
 
 export type GitHubErrorCode = "pr_not_found" | "github_error";
 
-export type PullRequestState = "open" | "merged" | "closed";
+type PullRequestState = "open" | "merged" | "closed";
 
 export class GitHubError extends Error {
   constructor(

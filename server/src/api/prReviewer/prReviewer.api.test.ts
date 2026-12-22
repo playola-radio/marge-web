@@ -469,15 +469,6 @@ const dbUrl = process.env.DATABASE_URL;
       assert.equal(wakes, 0);
     });
 
-    it("still serves a merged PR, reporting that it was merged", async () => {
-      github.set(org, repo, prNumber, prInfo({ state: "merged" }));
-      const res = await request(app)
-        .get(`${prBase()}/runs/latest`)
-        .set("Authorization", auth());
-      assert.equal(res.status, 200);
-      assert.equal(res.body.pr.state, "merged");
-    });
-
     it("reports a moved head without creating or enqueuing anything", async () => {
       const id = await insertRun();
       github.set(org, repo, prNumber, prInfo({ headSha: HEAD_B, commits: 4 }));

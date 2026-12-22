@@ -92,7 +92,9 @@ function standardRoutes(
       };
     if (
       req.method === "GET" &&
-      req.path.startsWith(`/repos/acme/widgets/compare/main...${HEAD}`)
+      req.path.startsWith(
+        `/repos/acme/widgets/compare/${opts.prState === "closed" ? BASE_TIP : "main"}...${HEAD}`,
+      )
     )
       return {
         status: 200,
@@ -252,14 +254,8 @@ describe("GitHubApp", () => {
 
     it("reads a merged PR's diff against the base it was merged into", async () => {
       const clock = () => Date.now();
-      const routes = standardRoutes({ clock, prState: "closed", merged: true });
-      const gh = fakeGitHub((req) =>
-        req.path.startsWith(`/repos/acme/widgets/compare/${BASE_TIP}...${HEAD}`)
-          ? routes({
-              ...req,
-              path: `/repos/acme/widgets/compare/main...${HEAD}`,
-            })
-          : routes(req),
+      const gh = fakeGitHub(
+        standardRoutes({ clock, prState: "closed", merged: true }),
       );
       const pr = await makeApp(gh.fetchFn, clock).resolvePullRequest(
         "acme",
@@ -273,15 +269,7 @@ describe("GitHubApp", () => {
 
     it("reports a PR closed without merging as closed", async () => {
       const clock = () => Date.now();
-      const routes = standardRoutes({ clock, prState: "closed" });
-      const gh = fakeGitHub((req) =>
-        req.path.startsWith(`/repos/acme/widgets/compare/${BASE_TIP}...${HEAD}`)
-          ? routes({
-              ...req,
-              path: `/repos/acme/widgets/compare/main...${HEAD}`,
-            })
-          : routes(req),
-      );
+      const gh = fakeGitHub(standardRoutes({ clock, prState: "closed" }));
       const pr = await makeApp(gh.fetchFn, clock).resolvePullRequest(
         "acme",
         "widgets",
