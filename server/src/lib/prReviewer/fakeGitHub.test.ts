@@ -41,6 +41,7 @@ describe("FakeGitHub", () => {
       baseSha: git(dir, "rev-parse", "main"),
       commits: 4,
       hasNetDiff: true,
+      state: "open",
       author: "playola-demo",
       body: "",
     });

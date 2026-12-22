@@ -41,10 +41,14 @@ export type ChangedFile = {
   deletions: number;
 };
 
+export type PrState = "open" | "merged" | "closed";
+
 /** The PR as GitHub has it now, from `runs/latest`. */
 export type CurrentPr = RunPr & {
   currentHeadSha: string;
   currentBaseSha: string;
+  /** Absent from older servers, which only served open PRs. */
+  state?: PrState;
   author: string;
   body: string;
   additions: number;

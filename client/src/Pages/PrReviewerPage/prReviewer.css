@@ -18,6 +18,7 @@
   --prr-add-no: #aceebb;
   --prr-del-bg: #ffebe9;
   --prr-del-no: #ffcecb;
+  --prr-closed: #cf222e;
   --prr-later-bg: #fff8c5;
   --prr-later-rule: #d4a72c;
   --prr-excluded-bg: #f6f8fa;
@@ -100,6 +101,36 @@
 .pr-header__link {
   color: var(--prr-chip-ink);
   text-decoration: underline;
+}
+
+.pr-header--merged {
+  background: var(--prr-accent-soft);
+  box-shadow: inset 4px 0 var(--prr-accent);
+}
+
+.pr-header--closed {
+  background: var(--prr-del-bg);
+  box-shadow: inset 4px 0 var(--prr-closed);
+}
+
+.pr-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pr-state--merged {
+  background: var(--prr-accent);
+}
+
+.pr-state--closed {
+  background: var(--prr-closed);
 }
 
 /* ---- Banners, notes, cards ---- */

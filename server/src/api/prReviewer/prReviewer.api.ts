@@ -112,7 +112,7 @@ function prPath(req: Request) {
   };
 }
 
-/** Resolves the PR on GitHub; null (after answering 404) when there is no such open PR. */
+/** Resolves the PR on GitHub; null (after answering 404) when there is no such PR. */
 async function resolve(
   deps: PrReviewerDeps,
   req: Request,
@@ -181,6 +181,7 @@ export function latest(deps: AppDeps): RequestHandler {
         commits: pr.commits,
         currentHeadSha: pr.headSha,
         currentBaseSha: pr.baseSha,
+        state: pr.state,
         author: pr.author,
         body: pr.body,
         additions: pr.additions,

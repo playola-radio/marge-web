@@ -213,6 +213,16 @@ const CH2 = "Retry flaky calls a bounded number of times";
 /* ---------------- Generation flow ---------------- */
 
 describe("first visit", () => {
+  test("shows a merged PR with no chapters as merged, still ready to generate", async () => {
+    api.latest.mockResolvedValue(latest(null, { state: "merged" }));
+    renderApp(PAGE);
+    const header = await screen.findByRole("region", { name: "Pull request" });
+    expect(within(header).getByText("Merged")).toHaveClass("pr-state--merged");
+    expect(
+      screen.getByRole("button", { name: "Generate chapters" }),
+    ).toBeEnabled();
+  });
+
   test("with no run, starts nothing and shows the PR's size, description and files", async () => {
     api.latest.mockResolvedValue(latest(null));
     renderApp(PAGE);
@@ -338,6 +348,26 @@ describe("first visit", () => {
 });
 
 describe("ready page", () => {
+  test("marks a merged PR as merged", async () => {
+    api.latest.mockResolvedValue(latest(makeRun(), { state: "merged" }));
+    await renderReady();
+    const header = screen.getByRole("region", { name: "Pull request" });
+    expect(within(header).getByText("Merged")).toHaveClass("pr-state--merged");
+  });
+
+  test("marks a PR closed without merging as closed", async () => {
+    api.latest.mockResolvedValue(latest(makeRun(), { state: "closed" }));
+    await renderReady();
+    const header = screen.getByRole("region", { name: "Pull request" });
+    expect(within(header).getByText("Closed")).toHaveClass("pr-state--closed");
+  });
+
+  test("shows no state mark on an open PR", async () => {
+    await renderReady();
+    const header = screen.getByRole("region", { name: "Pull request" });
+    expect(within(header).queryByText(/^(Merged|Closed)$/)).toBeNull();
+  });
+
   test("renders the header, summary, ordered chapters, split diffs with owner commits, and the excluded section", async () => {
     await renderReady();
     expect(

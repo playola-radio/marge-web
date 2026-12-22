@@ -48,6 +48,7 @@ function prInfo(overrides: Partial<PullRequestInfo> = {}): PullRequestInfo {
     baseSha: BASE,
     commits: 3,
     hasNetDiff: true,
+    state: "open",
     author: "brian-keane",
     body: "Cuts slow git setup out of the test suite.",
     additions: 40,
@@ -454,6 +455,7 @@ const dbUrl = process.env.DATABASE_URL;
           commits: 3,
           currentHeadSha: HEAD_A,
           currentBaseSha: BASE,
+          state: "open",
           author: "brian-keane",
           body: "Cuts slow git setup out of the test suite.",
           additions: 40,
@@ -465,6 +467,15 @@ const dbUrl = process.env.DATABASE_URL;
       });
       assert.lengthOf(await runRows(), 0);
       assert.equal(wakes, 0);
+    });
+
+    it("still serves a merged PR, reporting that it was merged", async () => {
+      github.set(org, repo, prNumber, prInfo({ state: "merged" }));
+      const res = await request(app)
+        .get(`${prBase()}/runs/latest`)
+        .set("Authorization", auth());
+      assert.equal(res.status, 200);
+      assert.equal(res.body.pr.state, "merged");
     });
 
     it("reports a moved head without creating or enqueuing anything", async () => {
