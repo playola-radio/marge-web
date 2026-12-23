@@ -54,6 +54,7 @@ Response `200`:
     "commits": 3,
     "currentHeadSha": "aa11bb22…",
     "currentBaseSha": "2f26b5d1…",
+    "state": "open",
     "author": "brian-keane",
     "body": "The PR description, as written on GitHub",
     "additions": 120,
@@ -66,11 +67,13 @@ Response `200`:
 }
 ```
 
+`state` is `open`, `merged` or `closed`; the page badges a merged or closed PR. A finished PR's merge base and `files` come from the base GitHub froze when it closed, since a merged PR's base branch already contains its head.
+
 `author`, `body`, `additions`, `deletions`, `changedFiles` and `files` let the reader judge, before spending tokens, whether the PR is worth generating chapters for. `files` is GitHub's list for merge base → head, capped at 300; `changedFiles` is the true count.
 
 The page compares `run.headSha` with `pr.currentHeadSha` and `run.baseSha` with `pr.currentBaseSha`: the run is current only when both match; otherwise show the superseded banner with **Generate for latest**. Offer **View latest** instead only when the newer run matches both current SHAs; report its status and open it on that explicit action. An outdated newer run does not replace **Generate for latest**. The client re-checks on page load and when the window regains focus.
 
-Errors: `404 { "error": "pr_not_found" }` (no such open PR, or repo not readable by the App installation); `401` from middleware.
+Errors: `404 { "error": "pr_not_found" }` (no such PR, or repo not readable by the App installation); `401` from middleware.
 
 ## POST `/v1/pr-reviewer/:org/:repo/pulls/:prNumber/runs` — new
 

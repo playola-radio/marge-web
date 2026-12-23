@@ -213,6 +213,16 @@ const CH2 = "Retry flaky calls a bounded number of times";
 /* ---------------- Generation flow ---------------- */
 
 describe("first visit", () => {
+  test("marks the PR merged when it was merged while the page sat in another tab", async () => {
+    api.latest.mockResolvedValue(latest(null));
+    renderApp(PAGE);
+    const header = await screen.findByRole("region", { name: "Pull request" });
+    expect(within(header).queryByText("Merged")).toBeNull();
+    api.latest.mockResolvedValue(latest(null, { state: "merged" }));
+    await focusWindow();
+    expect(await within(header).findByText("Merged")).toBeInTheDocument();
+  });
+
   test("shows a merged PR with no chapters as merged, still ready to generate", async () => {
     api.latest.mockResolvedValue(latest(null, { state: "merged" }));
     renderApp(PAGE);
@@ -353,6 +363,7 @@ describe("ready page", () => {
     await renderReady();
     const header = screen.getByRole("region", { name: "Pull request" });
     expect(within(header).getByText("Merged")).toHaveClass("pr-state--merged");
+    expect(header).toHaveClass("pr-header--merged");
   });
 
   test("marks a PR closed without merging as closed", async () => {

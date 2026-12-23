@@ -273,8 +273,10 @@ export function usePrReviewer(org: string, repo: string, prNumber: string) {
   useEffect(() => {
     mounted.current = true;
     void lookup("initial");
+    // The PR may have moved on or been merged while the reader was away.
     const onFocus = () => {
-      if (hasRunOnScreen()) void lookup("fresh");
+      const kind = stateRef.current.kind;
+      if (kind === "run" || kind === "noRun") void lookup("fresh");
     };
     window.addEventListener("focus", onFocus);
     return () => {
