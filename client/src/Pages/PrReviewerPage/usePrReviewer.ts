@@ -243,16 +243,18 @@ export function usePrReviewer(org: string, repo: string, prNumber: string) {
    */
   const lookup = useCallback(
     async (mode: "initial" | "fresh") => {
+      const mySeq = seq.current;
       try {
         const data = await fetchLatestRun(org, repo, prNumber);
-        if (!mounted.current) return;
+        if (!mounted.current || seq.current !== mySeq) return;
         setPr(data.pr);
         setCandidate(data.newerRun ?? data.run);
         if (mode === "fresh") return;
         if (data.run) display(data.run);
         else setState({ kind: "noRun" });
       } catch (error) {
-        if (!mounted.current || signedOut(error)) return;
+        if (!mounted.current || seq.current !== mySeq || signedOut(error))
+          return;
         if (mode === "fresh") {
           setNote("Couldn't check the PR for new commits.");
           return;

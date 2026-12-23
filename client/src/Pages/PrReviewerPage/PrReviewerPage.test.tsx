@@ -223,6 +223,46 @@ describe("first visit", () => {
     expect(await within(header).findByText("Merged")).toBeInTheDocument();
   });
 
+  test("ignores a stale focus lookup that finishes after Generate chapters pins a newer revision", async () => {
+    api.latest.mockResolvedValueOnce(latest(null));
+    renderApp(PAGE);
+    const generate = await screen.findByRole("button", {
+      name: "Generate chapters",
+    });
+
+    let releaseLookup!: (res: LatestResponse) => void;
+    api.latest.mockImplementationOnce(
+      () => new Promise<LatestResponse>((r) => (releaseLookup = r)),
+    );
+    await focusWindow();
+
+    api.create.mockResolvedValue(
+      makeRun({
+        id: RUN_B,
+        headSha: HEAD_B,
+        status: "generating",
+        progress: { stage: "outline" },
+      }),
+    );
+    fireEvent.click(generate);
+    await screen.findByText(/Outlining/);
+
+    await act(async () => {
+      releaseLookup(latest(null));
+      await Promise.resolve();
+    });
+    expect(
+      screen.queryByRole("button", { name: "Generate for latest" }),
+    ).toBeNull();
+
+    api.latest.mockResolvedValueOnce(
+      latest(null, { state: "merged", currentHeadSha: HEAD_B }),
+    );
+    await focusWindow();
+    const header = screen.getByRole("region", { name: "Pull request" });
+    expect(await within(header).findByText("Merged")).toBeInTheDocument();
+  });
+
   test("shows a merged PR with no chapters as merged, still ready to generate", async () => {
     api.latest.mockResolvedValue(latest(null, { state: "merged" }));
     renderApp(PAGE);
