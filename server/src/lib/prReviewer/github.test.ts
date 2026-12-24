@@ -52,6 +52,7 @@ function standardRoutes(
     clock: () => number;
     compareFiles?: unknown[];
     prState?: string;
+    merged?: boolean;
   } = { clock: () => Date.now() },
 ): Handler {
   let minted = 0;
@@ -78,6 +79,7 @@ function standardRoutes(
           title: "Make widgets spin",
           html_url: "https://github.com/acme/widgets/pull/7",
           state: opts.prState ?? "open",
+          merged: opts.merged ?? false,
           body: "Spins the widgets.",
           user: { login: "octocat" },
           commits: 3,
@@ -90,7 +92,9 @@ function standardRoutes(
       };
     if (
       req.method === "GET" &&
-      req.path.startsWith(`/repos/acme/widgets/compare/main...${HEAD}`)
+      req.path.startsWith(
+        `/repos/acme/widgets/compare/${opts.prState === "closed" ? BASE_TIP : "main"}...${HEAD}`,
+      )
     )
       return {
         status: 200,
@@ -201,6 +205,7 @@ describe("GitHubApp", () => {
         baseSha: MERGE_BASE,
         commits: 3,
         hasNetDiff: true,
+        state: "open",
         author: "octocat",
         body: "Spins the widgets.",
         additions: 12,
@@ -247,16 +252,30 @@ describe("GitHubApp", () => {
       assert.strictEqual((err as GitHubError).code, "pr_not_found");
     });
 
-    it("answers pr_not_found for a PR that is no longer open", async () => {
+    it("reads a merged PR's diff against the base it was merged into", async () => {
+      const clock = () => Date.now();
+      const gh = fakeGitHub(
+        standardRoutes({ clock, prState: "closed", merged: true }),
+      );
+      const pr = await makeApp(gh.fetchFn, clock).resolvePullRequest(
+        "acme",
+        "widgets",
+        7,
+      );
+      assert.strictEqual(pr.state, "merged");
+      assert.strictEqual(pr.baseSha, MERGE_BASE);
+      assert.isTrue(pr.hasNetDiff);
+    });
+
+    it("reports a PR closed without merging as closed", async () => {
       const clock = () => Date.now();
       const gh = fakeGitHub(standardRoutes({ clock, prState: "closed" }));
-      const err = await makeApp(gh.fetchFn, clock)
-        .resolvePullRequest("acme", "widgets", 7)
-        .then(
-          () => null,
-          (e: unknown) => e,
-        );
-      assert.strictEqual((err as GitHubError).code, "pr_not_found");
+      const pr = await makeApp(gh.fetchFn, clock).resolvePullRequest(
+        "acme",
+        "widgets",
+        7,
+      );
+      assert.strictEqual(pr.state, "closed");
     });
 
     it("reports other API failures as github_error without leaking the token", async () => {

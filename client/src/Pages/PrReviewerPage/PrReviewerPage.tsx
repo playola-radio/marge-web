@@ -1,9 +1,14 @@
 import { Link, useParams } from "react-router-dom";
 import { readSession } from "../../utils/session";
 import SignOutButton from "../../Components/SignOutButton/SignOutButton";
-import { ArrowLeftIcon } from "../../Components/Icons/Icons";
+import {
+  ArrowLeftIcon,
+  GitMergeIcon,
+  GitPullRequestClosedIcon,
+} from "../../Components/Icons/Icons";
 import type {
   CurrentPr,
+  PrState,
   Run,
   RunPr,
   RunStage,
@@ -110,8 +115,8 @@ function Body({
       <main className="prr__body">
         <MessageCard title="Couldn't find that pull request.">
           <p>
-            {org}/{repo} #{prNumber} isn't an open pull request marge can read.
-            Check the URL — take the GitHub PR address, replace
+            {org}/{repo} #{prNumber} isn't a pull request marge can read. Check
+            the URL — take the GitHub PR address, replace
             <code> github.com </code> with
             <code> marge.playola.fm/pr-reviewer </code> and
             <code> /pull/ </code> with <code>/pulls/</code>.
@@ -124,7 +129,7 @@ function Body({
   if (state.kind === "emptyDiff") {
     return (
       <main className="prr__body">
-        {pr ? <PrHeader prNumber={prNumber} pr={pr} /> : null}
+        {pr ? <PrHeader prNumber={prNumber} pr={pr} state={pr.state} /> : null}
         <MessageCard title="Nothing to narrate.">
           <p>
             This pull request has no changes between its merge base and its
@@ -138,7 +143,7 @@ function Body({
   if (state.kind === "noRun") {
     return (
       <main className="prr__body">
-        {pr ? <PrHeader prNumber={prNumber} pr={pr} /> : null}
+        {pr ? <PrHeader prNumber={prNumber} pr={pr} state={pr.state} /> : null}
         {note}
         <section className="prr-card" aria-label="Before generating">
           <h2 className="prr-card__title">
@@ -167,6 +172,7 @@ function Body({
       <PrHeader
         prNumber={prNumber}
         pr={run.pr}
+        state={pr?.state}
         title={loaded?.document.title}
         url={loaded?.document.pr?.url}
         generatedFor={run.headSha}
@@ -246,18 +252,34 @@ function latestMessage(run: Run): string {
 function PrHeader({
   prNumber,
   pr,
+  state,
   title,
   url,
   generatedFor,
 }: {
   prNumber: string;
   pr: RunPr;
+  state?: PrState;
   title?: string;
   url?: string;
   generatedFor?: string;
 }) {
   return (
-    <section className="pr-header" aria-label="Pull request">
+    <section
+      className={`pr-header${state && state !== "open" ? ` pr-header--${state}` : ""}`}
+      aria-label="Pull request"
+    >
+      {state === "merged" ? (
+        <span className="pr-state pr-state--merged">
+          <GitMergeIcon size={16} />
+          Merged
+        </span>
+      ) : state === "closed" ? (
+        <span className="pr-state pr-state--closed">
+          <GitPullRequestClosedIcon size={16} />
+          Closed
+        </span>
+      ) : null}
       <h1 className="pr-header__title">{title ?? pr.title}</h1>
       <p className="pr-header__meta">
         <code className="pr-chip">{pr.baseRef}</code>

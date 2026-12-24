@@ -59,6 +59,7 @@ export function makePr(overrides: Partial<CurrentPr> = {}): CurrentPr {
     commits: 2,
     currentHeadSha: HEAD_A,
     currentBaseSha: BASE_A,
+    state: "open",
     author: "brian-keane",
     body: "Cuts slow git setup out of the test suite.",
     additions: 52,

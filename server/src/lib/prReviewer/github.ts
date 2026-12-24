@@ -9,6 +9,8 @@ import jwt from "jsonwebtoken";
 
 export type GitHubErrorCode = "pr_not_found" | "github_error";
 
+type PullRequestState = "open" | "merged" | "closed";
+
 export class GitHubError extends Error {
   constructor(
     readonly code: GitHubErrorCode,
@@ -33,6 +35,7 @@ export interface PullRequestInfo {
   commits: number;
   /** Whether merge base → head changes any file. */
   hasNetDiff: boolean;
+  state: PullRequestState;
   /** What a reader needs to decide whether the PR is worth generating chapters for. */
   author: string;
   body: string;
@@ -155,6 +158,7 @@ export class GitHubApp implements GitHubSource {
       title: string;
       html_url: string;
       state: string;
+      merged: boolean;
       body: string | null;
       user: { login: string } | null;
       commits: number;
@@ -164,20 +168,19 @@ export class GitHubApp implements GitHubSource {
       base: { ref: string; sha: string };
       head: { ref: string; sha: string };
     };
-    if (pr.state !== "open")
-      throw new GitHubError(
-        "pr_not_found",
-        `Pull request #${prNumber} is not open`,
-        404,
-      );
-    // One compare call against the base branch's current tip yields both the
-    // merge base and the net changed files. A branch whose commits cancel out
-    // has commits but no files, so the file list — never the commit count —
-    // decides whether there is a diff.
+    const state: PullRequestState =
+      pr.state === "open" ? "open" : pr.merged ? "merged" : "closed";
+    // One compare call yields both the merge base and the net changed files.
+    // An open PR compares against the base branch's current tip; a finished
+    // one against the base GitHub froze when it closed, because once merged
+    // the branch's tip already contains the head and the diff would be empty.
+    // A branch whose commits cancel out has commits but no files, so the file
+    // list — never the commit count — decides whether there is a diff.
+    const base = state === "open" ? encodeRef(pr.base.ref) : pr.base.sha;
     const compare = (await this.repoGet(
       org,
       repo,
-      `/compare/${encodeRef(pr.base.ref)}...${pr.head.sha}?per_page=1`,
+      `/compare/${base}...${pr.head.sha}?per_page=1`,
     )) as {
       merge_base_commit: { sha: string };
       files?: {
@@ -200,6 +203,7 @@ export class GitHubApp implements GitHubSource {
       baseSha: compare.merge_base_commit.sha,
       commits: pr.commits,
       hasNetDiff: files.length > 0,
+      state,
       author: pr.user?.login ?? "",
       body: pr.body ?? "",
       additions: pr.additions,

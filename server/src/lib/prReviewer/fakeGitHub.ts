@@ -86,6 +86,7 @@ export class FakeGitHub implements GitHubSource {
       baseSha,
       commits: up.prCommits(baseSha, headSha).length,
       hasNetDiff: files.length > 0,
+      state: "open",
       author: "playola-demo",
       body: "",
       additions: files.reduce((n, f) => n + f.additions, 0),
