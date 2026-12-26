@@ -876,6 +876,7 @@ button {
 .build-row__reason {
   position: relative;
   z-index: 2;
+  align-self: flex-start;
   color: var(--cream);
   font-size: 13px;
   line-height: 18px;
