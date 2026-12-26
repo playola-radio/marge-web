@@ -226,19 +226,29 @@ also checks `GET /v1/factory/repo-checks/<id>` answers (404 for no such check, n
 
 ### Answering a waiting build (owner answers)
 
-The sample data has a third build, **015 Station analytics**, that is `needs_you` with an owner blocker. Open it
-from **History** (or **/factory**): its page shows **Your answer**, a box with a note not to paste secrets, and
-**Send**. Send an answer: it appears in the list as "Sent — waiting for the factory to pick it up", and **Send**
-stays disabled while it waits. Then play the factory machine:
+The sample data has a third build, **015 Station analytics**, that is `needs_you` with an owner blocker. It can be
+answered in two places, with the same note not to paste secrets and the same **Send**:
+
+- **On the list**, http://localhost:5180/factory: the box is in the build's row, under its message. Send an answer:
+  the box gives way to a card with your answer and "Sent — waiting for the factory to pick it up".
+- **On its page** (click the row's title): **Your answer** has the same box. A sent answer appears in the list under
+  it, and **Send** stays disabled while it waits.
+
+014 Recorded shows also needs you, but only to merge: its row has **Open PR** and no box. `make demo-env` checks that
+`GET /v1/factory/snapshot` carries `answers` before it reports ready. Then play the factory machine:
 
 ```bash
 make demo-factory-answer
 ```
 
 It reads the owner answers waiting in the sync reply and pushes the seed again with each one reported as
-`committed` (a made-up branch and commit). The build page updates by itself within 5 s to "Committed to
-factory/015-station-analytics/pr-1" with a branch and a commit link, and the box is usable again. Leave it for 15
-minutes and the answer reads "The factory hasn't picked this up in 15 minutes — is it running?". Only the sample
+`committed` (a made-up branch and commit) and its build as **Running**. The list updates by itself within 30 s: the
+row turns Running and its answer area goes away. The build page updates within 5 s: the answer reads "Committed to
+factory/015-station-analytics/pr-1" with a branch and a commit link, and the box goes away too. Run `make demo-env`
+to get the waiting build back.
+
+Leave an answer for 15 minutes without that and it reads "The factory hasn't picked this up in 15 minutes — is it
+running?", with the box open again to send another. Only the sample
 data has this build; a production copy shows the box only for a build the real factory reports as waiting.
 
 ## Data

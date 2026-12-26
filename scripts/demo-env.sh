@@ -109,6 +109,8 @@ check_route() {
 }
 check_route "the PR reviewer is on" "/v1/pr-reviewer/$PR_PATH/runs/latest"
 check_route "PR reviewer questions are on" "/v1/pr-reviewer/$PR_PATH/threads"
+check_route "the factory list carries owner answers" "/v1/factory/snapshot" 200 \
+  '"answers":'
 check_route "the factory's repos are on" "/v1/factory/repos"
 # No such check, so the route's own 404 (not 503, and not Express's 404 for a
 # missing route) shows the repo-check routes are on.
