@@ -768,8 +768,9 @@ button {
   overflow-wrap: anywhere;
 }
 
-/* The title's link covers the whole row; "Open PR" and pull request pills sit
-   above it, so a row never nests one link inside another. */
+/* The title's link covers the whole row; "Open PR", pull request pills and the
+   reason sit above it, so a row never nests one link inside another and the
+   reason can be selected and copied. */
 .build-row__link::after,
 .history-row__link::after {
   content: "";
@@ -873,6 +874,9 @@ button {
 }
 
 .build-row__reason {
+  position: relative;
+  z-index: 2;
+  align-self: flex-start;
   color: var(--cream);
   font-size: 13px;
   line-height: 18px;
