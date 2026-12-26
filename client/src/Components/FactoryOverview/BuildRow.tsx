@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import type {
+  BuildAnswer,
   FactoryBuild,
   FactoryCatalog,
 } from "../../Services/FactoryService";
@@ -10,6 +11,7 @@ import {
   roleClass,
   statusOf,
 } from "../../utils/factoryOverview";
+import { AnswerCard, AnswerForm } from "../OwnerAnswer/OwnerAnswer";
 
 const EDGE_ROLES = ["attention", "failure", "quiet"];
 const HOUR_MS = 60 * 60 * 1000;
@@ -19,6 +21,10 @@ type Props = {
   catalog: FactoryCatalog;
   serverNow: string;
   outOfDate: boolean;
+  /** The newest answer sent to this build, if it is waiting for one. */
+  answer: BuildAnswer | undefined;
+  /** Reloads the list; settles once the new list is showing. */
+  onSent: () => Promise<void>;
 };
 
 function stageClass(index: number, current: number, complete: boolean) {
@@ -33,6 +39,8 @@ export default function BuildRow({
   catalog,
   serverNow,
   outOfDate,
+  answer,
+  onSent,
 }: Props) {
   const status = statusOf(catalog, build.status);
   const role = roleClass(status.role);
@@ -46,6 +54,11 @@ export default function BuildRow({
   const title = `${build.designNumber} ${build.designName}`;
   const prText = `PR ${build.pr.position} of ${build.pr.total}`;
   const showLink = status.role === "attention" && build.pr.number !== null;
+
+  // An answer the factory has dealt with (committed, or no longer waited for)
+  // says nothing about what the build is asking now, so only these two show.
+  const sending = answer?.status === "sending";
+  const showCard = sending || answer?.status === "no_answer";
 
   const className = [
     "build-row",
@@ -103,6 +116,18 @@ export default function BuildRow({
           {build.reason}
         </p>
       </div>
+      {build.ownerBlocker && !complete && (
+        <div className="build-row__answer">
+          {showCard && <AnswerCard answer={answer} serverNow={serverNow} />}
+          {!sending && (
+            <AnswerForm
+              runId={build.runId}
+              idPrefix={build.runId}
+              onSent={onSent}
+            />
+          )}
+        </div>
+      )}
       <div className="build-row__news">{`${formatAge(newsAge)} ago`}</div>
       {showLink && (
         <div className="build-row__action">

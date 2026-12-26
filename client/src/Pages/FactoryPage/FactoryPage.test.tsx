@@ -5,6 +5,7 @@ import { renderApp } from "../../test/renderApp";
 import { makeToken } from "../../test/tokens";
 import { httpError, networkError } from "../../test/axios";
 import type {
+  BuildAnswer,
   CatalogStatus,
   FactoryBuild,
   SnapshotResponse,
@@ -13,10 +14,14 @@ import type {
 vi.mock("@react-oauth/google", () => import("../../test/googleOAuthMock"));
 vi.mock("axios", async (importOriginal) => {
   const actual = await importOriginal<typeof import("axios")>();
-  return { ...actual, default: { ...actual.default, get: vi.fn() } };
+  return {
+    ...actual,
+    default: { ...actual.default, get: vi.fn(), post: vi.fn() },
+  };
 });
 
 const get = vi.mocked(axios.get);
+const post = vi.mocked(axios.post);
 
 const SERVER_NOW = Date.parse("2026-11-21T18:43:02.000Z");
 const ago = (ms: number) => new Date(SERVER_NOW - ms).toISOString();
@@ -179,6 +184,7 @@ beforeEach(() => {
   visibility = "visible";
   localStorage.clear();
   get.mockReset();
+  post.mockReset();
   saveSession(makeToken({ email: "brian@playola.fm" }));
 });
 
@@ -754,5 +760,255 @@ describe("ways out", () => {
   test('"Done 22" is not a link', async () => {
     await renderLoaded();
     expect(screen.getByText("Done 22").closest("a")).toBeNull();
+  });
+});
+
+describe("answering a waiting build", () => {
+  const RUN = "5d2c8a14-3b7e-4f09-8c61-2e9a7b1d4f30";
+  const TITLE = "015 Station analytics";
+  const waiting = (over: Partial<FactoryBuild> = {}): FactoryBuild => ({
+    runId: RUN,
+    repo: "playola-radio/playola",
+    designNumber: "015",
+    designName: "Station analytics",
+    status: "needs_you",
+    stages: STAGES,
+    currentStage: 0,
+    reason: "Needs you — needs owner: PostHog or Mixpanel?",
+    pr: { position: 1, total: 2, number: null, url: null },
+    lastEventAt: ago(3 * MIN),
+    ownerBlocker: { design: "015-station-analytics", pr: 1 },
+    ...over,
+  });
+  const sent = (over: Partial<BuildAnswer> = {}): BuildAnswer => ({
+    id: "a1",
+    text: "Use PostHog.",
+    author: { name: "Brian Keane" },
+    sentAt: ago(14 * SEC),
+    status: "sending",
+    branch: null,
+    commitSha: null,
+    branchUrl: null,
+    commitUrl: null,
+    ...over,
+  });
+  const list = (newest?: BuildAnswer, build = waiting()) =>
+    response({
+      builds: [needsYou(), build],
+      answers: newest ? { [RUN]: newest } : {},
+    });
+
+  const row = () => within(rowOf(TITLE));
+  const box = () => row().getByRole("textbox", { name: "Your answer" });
+  const send = () => row().getByRole("button", { name: /^Send/ });
+  const type = (text: string) =>
+    fireEvent.change(box(), { target: { value: text } });
+  const clickSend = async () => {
+    await act(async () => {
+      fireEvent.click(send());
+    });
+  };
+  const expectNoBox = () => {
+    expect(row().queryByRole("textbox")).toBeNull();
+    expect(row().queryByRole("button")).toBeNull();
+  };
+  const expectNoCard = () =>
+    expect(row().queryByTestId("answer-status")).toBeNull();
+
+  test("a build with ownerBlocker shows an empty box, its note and a disabled Send", async () => {
+    await renderLoaded(list());
+    expect(box()).toHaveValue("");
+    expect(box()).toHaveAccessibleDescription(
+      "This is committed to git on the pull request's branch, so never paste secrets.",
+    );
+    expect(send()).toBeDisabled();
+    expectNoCard();
+  });
+
+  test("a build that is ready to merge shows Open PR and no box", async () => {
+    await renderLoaded(list());
+    const ready = within(rowOf("014 Recorded shows"));
+    expect(ready.getByRole("link", { name: "Open PR #812" })).toBeVisible();
+    expect(ready.queryByRole("textbox")).toBeNull();
+    expect(ready.queryByRole("button")).toBeNull();
+  });
+
+  test("a complete build with ownerBlocker shows no box and no card", async () => {
+    await renderLoaded(list(sent(), waiting({ status: "done" })));
+    expectNoBox();
+    expectNoCard();
+  });
+
+  test("text that is only spaces keeps Send disabled", async () => {
+    await renderLoaded(list());
+    type("  \n ");
+    expect(send()).toBeDisabled();
+    type("Use PostHog.");
+    expect(send()).toBeEnabled();
+  });
+
+  test("Send posts the trimmed text and stays Sending… until the reload shows the card", async () => {
+    await renderLoaded(list());
+    let answerPost!: (value: unknown) => void;
+    post.mockReturnValueOnce(new Promise((r) => (answerPost = r)));
+    let answerReload!: (value: { data: SnapshotResponse }) => void;
+    get.mockReturnValueOnce(new Promise((r) => (answerReload = r)));
+    const calls = get.mock.calls.length;
+    const expectSending = () => {
+      expect(send()).toHaveTextContent("Sending…");
+      expect(send()).toBeDisabled();
+      expect(box()).toBeDisabled();
+      expect(box()).toHaveValue(" Use PostHog. ");
+    };
+
+    type(" Use PostHog. ");
+    await clickSend();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith(
+      expect.stringContaining(`/v1/factory/builds/${RUN}/answers`),
+      { text: "Use PostHog." },
+      expect.anything(),
+    );
+    expectSending();
+    expect(get).toHaveBeenCalledTimes(calls);
+
+    await act(async () => answerPost({ data: { answer: sent() } }));
+    expect(get).toHaveBeenCalledTimes(calls + 1);
+    expectSending();
+
+    await act(async () => answerReload(answer(list(sent()))));
+    expect(row().getByText("Use PostHog.")).toBeInTheDocument();
+    expectNoBox();
+    expect(window.location.pathname).toBe("/factory");
+  });
+
+  test("typed text survives a 30-second refresh", async () => {
+    vi.useFakeTimers();
+    get.mockImplementation(async () => answer(list()));
+    renderApp("/factory");
+    await flush();
+    type("Use Post");
+    await advance(30_000);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(box()).toHaveValue("Use Post");
+  });
+
+  test("a sending answer shows its card and no box", async () => {
+    await renderLoaded(list(sent()));
+    expect(
+      row().getByText("Your answer · Brian Keane · just now"),
+    ).toBeInTheDocument();
+    expect(row().getByText("Use PostHog.")).toBeInTheDocument();
+    expect(row().getByTestId("answer-status")).toHaveTextContent(
+      "Sent — waiting for the factory to pick it up",
+    );
+    expectNoBox();
+  });
+
+  test("an unanswered one shows its card with its age, and the box again", async () => {
+    await renderLoaded(
+      list(sent({ status: "no_answer", sentAt: ago(17 * MIN) })),
+    );
+    expect(
+      row().getByText("Your answer · Brian Keane · 17 min ago"),
+    ).toBeInTheDocument();
+    expect(row().getByTestId("answer-status")).toHaveTextContent(
+      "The factory hasn't picked this up in 15 minutes — is it running?",
+    );
+    expect(box()).toHaveValue("");
+  });
+
+  test.each(["not_waiting", "committed"] as const)(
+    "a %s newest answer shows an empty box and no card",
+    async (status) => {
+      await renderLoaded(list(sent({ status })));
+      expect(box()).toHaveValue("");
+      expectNoCard();
+      expect(row().queryByText("Use PostHog.")).toBeNull();
+    },
+  );
+
+  test("a network failure keeps the text and says to try again", async () => {
+    await renderLoaded(list());
+    const calls = get.mock.calls.length;
+    post.mockRejectedValue(networkError());
+    type("Use PostHog.");
+    await clickSend();
+    expect(row().getByRole("alert")).toHaveTextContent(
+      "Couldn't send. Try again.",
+    );
+    expect(box()).toHaveValue("Use PostHog.");
+    expect(send()).toBeEnabled();
+    expect(get).toHaveBeenCalledTimes(calls);
+  });
+
+  test.each([
+    [
+      "not_waiting",
+      "The factory says this build isn't waiting for an answer any more.",
+    ],
+    [
+      "already_pending",
+      "An answer is already on its way to the factory. Wait for it to be picked up.",
+    ],
+  ])("a 409 %s shows its message and reloads", async (code, message) => {
+    await renderLoaded(list());
+    const calls = get.mock.calls.length;
+    post.mockRejectedValue(httpError(409, { error: code }));
+    type("Use PostHog.");
+    await clickSend();
+    expect(row().getByRole("alert")).toHaveTextContent(message);
+    expect(box()).toHaveValue("Use PostHog.");
+    expect(get).toHaveBeenCalledTimes(calls + 1);
+  });
+
+  test("a 401 goes to sign in, then back to /factory", async () => {
+    await renderLoaded(list());
+    post.mockRejectedValue(httpError(401, { error: "unauthorized" }));
+    type("Use PostHog.");
+    await clickSend();
+    expect(window.location.pathname).toBe("/");
+    expect(window.location.search).toContain("redirectTo=%2Ffactory");
+    expect(localStorage.length).toBe(0);
+  });
+
+  test("two waiting rows get their own textarea ids", async () => {
+    const other = waiting({
+      runId: "0d841412-1ae9-4af5-9c3d-a2e58a6099f0",
+      designNumber: "016",
+    });
+    await renderLoaded(response({ builds: [waiting(), other] }));
+    const boxes = screen.getAllByRole("textbox", { name: "Your answer" });
+    expect(boxes).toHaveLength(2);
+    expect(new Set(boxes.map((b) => b.id)).size).toBe(2);
+    expect(
+      new Set(boxes.map((b) => b.getAttribute("aria-describedby"))).size,
+    ).toBe(2);
+  });
+
+  test("the answer area is not inside the row's link", async () => {
+    await renderLoaded(
+      list(sent({ status: "no_answer", sentAt: ago(17 * MIN) })),
+    );
+    const title = row().getByRole("link", { name: TITLE });
+    for (const part of [box(), send(), row().getByText("Use PostHog.")]) {
+      expect(title).not.toContainElement(part);
+    }
+  });
+
+  test("once picked up, the row turns Running and its answer area goes away", async () => {
+    vi.useFakeTimers();
+    get.mockResolvedValueOnce(answer(list(sent())));
+    renderApp("/factory");
+    await flush();
+    expect(row().getByTestId("answer-status")).toBeInTheDocument();
+
+    const picked = waiting({ status: "running", reason: "Implementing." });
+    delete picked.ownerBlocker;
+    get.mockResolvedValueOnce(answer(list(undefined, picked)));
+    await advance(30_000);
+    expect(row().getByText("Running")).toBeInTheDocument();
+    expectNoCard();
+    expectNoBox();
   });
 });

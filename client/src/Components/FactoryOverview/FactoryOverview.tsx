@@ -1,6 +1,7 @@
 import type {
   FactoryCatalog,
   FactorySnapshot,
+  SnapshotResponse,
 } from "../../Services/FactoryService";
 import type { FactorySnapshotState } from "../../hooks/useFactorySnapshot";
 import {
@@ -16,7 +17,7 @@ import { CheckCircleIcon, UnplugIcon } from "../Icons/Icons";
 import { Banner, ErrorPanel, Panel } from "../FactoryPanels/FactoryPanels";
 import BuildRow from "./BuildRow";
 
-type Props = { state: FactorySnapshotState; retry: () => void };
+type Props = { state: FactorySnapshotState; retry: () => Promise<void> };
 
 function Loading() {
   return (
@@ -78,11 +79,15 @@ function Loaded({
   snapshot,
   receivedAt,
   serverNow,
+  answers,
+  onSent,
 }: {
   catalog: FactoryCatalog;
   snapshot: FactorySnapshot;
   receivedAt: string;
   serverNow: string;
+  answers: SnapshotResponse["answers"];
+  onSent: () => Promise<void>;
 }) {
   const outOfDate = isOutOfDate({ receivedAt, serverNow });
   const silence = formatAge(ageMs(serverNow, receivedAt));
@@ -97,6 +102,8 @@ function Loaded({
         catalog={catalog}
         serverNow={serverNow}
         outOfDate={outOfDate}
+        answer={answers[build.runId]}
+        onSent={onSent}
       />
     ));
 
@@ -183,6 +190,8 @@ export default function FactoryOverview({ state, retry }: Props) {
       snapshot={data.snapshot}
       receivedAt={data.receivedAt}
       serverNow={data.serverNow}
+      answers={data.answers}
+      onSent={retry}
     />
   );
 }

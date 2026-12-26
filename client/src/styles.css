@@ -670,6 +670,7 @@ button {
   display: grid;
   grid-template-columns: 142px minmax(0, 338fr) minmax(0, 424fr) 130px 186px;
   grid-template-areas: "status design stage news action";
+  row-gap: 12px;
   column-gap: 24px;
   align-items: center;
 }
@@ -880,6 +881,90 @@ button {
   color: var(--cream);
   font-size: 13px;
   line-height: 18px;
+}
+
+/* The question's answer area sits above the title's row-wide link, so typing,
+   selecting and sending never open the build. */
+.build-row__answer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  grid-column: 2 / 4;
+  gap: 10px;
+  min-width: 0;
+}
+
+.build-row__answer .answer-form__input {
+  display: block;
+  height: 97px;
+  padding: 13px 14px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.build-row__answer .answer-form__input:placeholder-shown:not(:focus-visible) {
+  border-color: var(--hairline);
+}
+
+.build-row__answer .answer-form__input:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.build-row__answer .answer-form__footer {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.build-row__answer .add-form__hint {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.build-row__answer .add-form__send-error {
+  font-size: 13px;
+}
+
+.build-row__answer .sun-button {
+  flex-shrink: 0;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.answer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid #ffffff1a;
+  border-radius: 8px;
+  background: #ffffff0a;
+}
+
+.answer-card .answer__status--sending,
+.answer-card .answer__status--no_answer {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.answer-card .answer__status--sending {
+  color: var(--sky);
+}
+
+.answer-card .answer__status--no_answer {
+  color: var(--no-progress);
+}
+
+.answer-card__icon {
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
 .build-row__news {
@@ -1214,6 +1299,27 @@ button {
   .build-row__reason {
     color: var(--text-muted);
     font-size: 13px;
+  }
+
+  .build-row__answer {
+    grid-column: 1 / -1;
+  }
+
+  /* 16px, so iOS doesn't zoom the page on focus. */
+  .build-row__answer .answer-form__input {
+    font-size: 16px;
+    line-height: 19px;
+  }
+
+  .build-row__answer .answer-form__footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .build-row__answer .sun-button {
+    width: 100%;
+    padding: 10px 14px;
   }
 
   .build-row__action {
