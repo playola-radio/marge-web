@@ -22,6 +22,7 @@ import {
 import {
   applyAnswerResults,
   MAX_ANSWER_CHARS,
+  newestAnswers,
   readAnswers,
   statusOf,
   viewOf,
@@ -143,22 +144,41 @@ async function readStored(deps: AppDeps): Promise<StoredSnapshot | null> {
   return row ? (JSON.parse(row) as StoredSnapshot) : null;
 }
 
+/** A build stopped on a question for the owner, which an answer can restart. */
+function isWaiting(
+  { catalog }: StoredSnapshot,
+  build: StoredSnapshot["snapshot"]["builds"][number],
+): boolean {
+  const status = catalog.statuses.find((s) => s.key === build.status);
+  return Boolean(build.ownerBlocker) && status?.role !== "complete";
+}
+
 /** The /factory page's read: GET /v1/factory/snapshot for a signed-in marge user. */
 export function snapshot(deps: AppDeps): RequestHandler {
   return async (_req, res, next) => {
     try {
       const stored = await readStored(deps);
-      const serverNow = new Date().toISOString();
+      const now = Date.now();
+      const serverNow = new Date(now).toISOString();
       if (!stored) {
         res.json({
           catalog: null,
           snapshot: null,
           receivedAt: null,
           serverNow,
+          answers: {},
         });
         return;
       }
-      res.json({ ...stored, serverNow });
+      const waiting = stored.snapshot.builds.filter((b) =>
+        isWaiting(stored, b),
+      );
+      const answers = newestAnswers(
+        await readAnswers(deps.kv, now),
+        new Set(waiting.map((b) => b.runId)),
+        now,
+      );
+      res.json({ ...stored, serverNow, answers });
     } catch (err) {
       next(err);
     }
@@ -276,7 +296,7 @@ function signedInAuthor(req: AuthedRequest): OwnerAnswer["author"] {
   return { name: name.slice(0, 100), email: email.slice(0, 200) };
 }
 
-/** The build page's answer form: stores an answer for the factory's next push to pick up. */
+/** The answer form on the list and the build page: stores an answer for the factory's next push to pick up. */
 export function createAnswer(deps: AppDeps): RequestHandler {
   return async (req, res, next) => {
     const { runId } = req.params;
@@ -297,10 +317,7 @@ export function createAnswer(deps: AppDeps): RequestHandler {
     try {
       const stored = await readStored(deps);
       const build = stored?.snapshot.builds.find((b) => b.runId === runId);
-      const status = stored?.catalog.statuses.find(
-        (s) => s.key === build?.status,
-      );
-      if (!build?.ownerBlocker || status?.role === "complete") {
+      if (!stored || !build?.ownerBlocker || !isWaiting(stored, build)) {
         res.status(409).json({ error: "not_waiting" });
         return;
       }
