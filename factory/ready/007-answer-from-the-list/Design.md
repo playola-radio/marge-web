@@ -51,8 +51,8 @@ spans the Design and Stage columns. On a phone it fills the card below the messa
 ![Waiting — desktop](screenshots/factory-list-desktop--waiting.png)
 ![Waiting — phone](screenshots/factory-list-mobile--waiting.png)
 
-An empty box with the placeholder "Tell the factory how to get past this", the note "Committed to git on the pull
-request's branch, so never paste secrets. The build restarts as soon as the factory picks it up." and a dimmed "Send".
+An empty box with the placeholder "Tell the factory how to get past this", the build page's note "This is committed to
+git on the pull request's branch, so never paste secrets." and a dimmed "Send".
 The row's message is the factory's full `reason`. It can be selected and copied (marge-web PR #46).
 
 ### Ready to send
@@ -76,7 +76,7 @@ The box dims and "Send" becomes a spinner with "Sending…". Neither can be used
 ![Sent — phone](screenshots/factory-list-mobile--sent.png)
 
 The box is replaced by the answer card: "Your answer · <name> · <age>", the text, and "Sent — waiting for the factory to
-pick it up. The build restarts as soon as it does." It comes from the snapshot reply, so it stays after a reload and
+pick it up" in sky blue with a spinner. It comes from the snapshot reply, so it stays after a reload and
 shows on every signed-in screen. A second answer cannot be sent while this one waits (the server answers
 `already_pending`).
 
@@ -85,8 +85,8 @@ shows on every signed-in screen. A second answer cannot be sent while this one w
 ![Factory not answering — desktop](screenshots/factory-list-desktop--factory-not-answering.png)
 ![Factory not answering — phone](screenshots/factory-list-mobile--factory-not-answering.png)
 
-After 15 minutes with no pickup, the card's line becomes "The factory hasn't picked this up in 15 minutes. Is it
-running? You can send it again." in orange, and an empty box returns under it so the answer can be sent again.
+After 15 minutes with no pickup, the card's line becomes "The factory hasn't picked this up in 15 minutes — is it
+running?" in orange with a clock, and an empty box returns under it so the answer can be sent again.
 
 ### Couldn't send
 
@@ -118,8 +118,9 @@ and its commit stay on the build page.
 3. **The row shows a live status after sending, and it survives a reload.** `GET /v1/factory/snapshot` adds each
    waiting build's newest answer (see `ApiContract.md`). (Owner, 2026-12-26.)
 4. **Which answer the row shows.** For a build with `ownerBlocker`, only its newest answer, and only when that answer is
-   `sending`, `no_answer` or `not_waiting`. A `committed` newest answer on a build that is waiting again means the
-   build stopped on a new question, so the row shows a fresh, empty box. The build page keeps every answer.
+   `sending` or `no_answer`. Any other newest answer shows nothing but a fresh, empty box: a `committed` one on a
+   build that is waiting again means the build stopped on a new question, and a `not_waiting` one (the factory
+   refused it; rare) is shown with its reason on the build page. The build page keeps every answer.
 5. **"Committed" is not drawn on the list.** The build stops waiting in the same step, so the next report removes the
    answer area. The build page shows the committed answer with its links.
 6. **The list asks again at once after a send** (and after `not_waiting` or `already_pending`), instead of waiting for
@@ -127,11 +128,11 @@ and its commit stay on the build page.
 7. **An out-of-date list still shows the box.** The answer waits on marge until the factory reports again; the
    15-minute "not answering" line covers a factory that stays away. The out-of-date banner already says the factory is
    quiet.
-8. **One answer component for both pages.** The build page's answer form, error messages and status lines move into one
-   shared component that both pages use, so their wording cannot drift apart. The build page's layout is unchanged;
-   it takes the list's wording for three lines (the note under the box, the "Sent — waiting…" line and the
-   15-minute line) and the list's status colours and icons (sky with a spinner while sending, orange with a clock
-   after 15 minutes).
+8. **One answer component for both pages, and the build page does not change.** The build page's answer form, error
+   messages and status lines move into one shared component that both pages use, so their wording cannot drift
+   apart. The list uses that wording as it is today. Only the list's answer card adds the colours and icons (sky with
+   a spinner while sending, orange with a clock after 15 minutes), styled inside the card, so the build page looks
+   exactly as before.
 9. **No stored model change.** Answers stay in the existing `factory:owner_answers` row. Nothing new is stored. The
    snapshot reply reads that row, which it does not read today.
 10. **Layout: one direction**, the answer area under the row's message, approved by the owner on the canvas
@@ -164,4 +165,4 @@ and its commit stay on the build page.
 - [ ] After 15 minutes with no pickup, the row says the factory hasn't picked it up and offers the box again.
 - [ ] A failed send keeps the typed text and shows the reason in red.
 - [ ] Typing in the box, selecting the row's message and pressing Send never open the build page.
-- [ ] The build page's answer box works as before, with the list's wording, colours and icons for its note and status lines.
+- [ ] The build page's answer box looks and works exactly as before.

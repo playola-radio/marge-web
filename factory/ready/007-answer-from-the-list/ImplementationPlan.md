@@ -48,26 +48,24 @@ it up. "Ready to merge" rows are unchanged.
   - `AnswerCard({ answer, serverNow })` — "Your answer · <name> · <age>", the text and `AnswerStatus`. `<age>` is
     "just now" when `ageMs(serverNow, answer.sentAt)` is under 60 s, else `` `${formatAge(ms)} ago` `` (both from
     `client/src/utils/factoryOverview.ts`).
-  - `AnswerStatus({ answer })`. Wording: `committed` and `not_waiting` unchanged. `sending` becomes "Sent — waiting
-    for the factory to pick it up. The build restarts as soon as it does." with `SpinnerIcon` before it. `no_answer`
-    becomes "The factory hasn't picked this up in 15 minutes. Is it running? You can send it again." with
-    `ClockAlertIcon` before it (both icons exist in `client/src/Components/Icons/Icons.tsx`).
+  - `AnswerStatus({ answer, withIcon = false })`. Wording unchanged for every status. With `withIcon`, `sending` gets
+    `SpinnerIcon` and `no_answer` gets `ClockAlertIcon` before the text (both in
+    `client/src/Components/Icons/Icons.tsx`). Only `AnswerCard` passes `withIcon`.
   `AnswerStatus` wraps its text and links in one `<span>`, after the optional icon, so the `committed` line's links
   and " · " wrap inline. Move `client/src/Pages/FactoryBuildPage/ExternalLink.tsx` to
   `client/src/Components/ExternalLink/ExternalLink.tsx` and update its importers, so a component never imports from
   a page.
-  The note's copy becomes "Committed to git on the pull request's branch, so never paste secrets. The build restarts
-  as soon as the factory picks it up."
+  The note's copy, every message and every status line stay exactly as the build page has them today.
 - `client/src/Pages/FactoryBuildPage/AnswerSection.tsx`: keep its section, heading and answer list (still dated with
   `formatStarted`), and use `AnswerForm` (passing `waiting={answers.some((a) => a.status === "sending")}`) and
   `AnswerStatus` from `OwnerAnswer`. Type its `onSent` prop, and `FactoryBuildPage.tsx`'s `Loaded` `onSent`, as
-  `() => void | Promise<void>`. Its form stays stacked as today (note
-  above a left-aligned Send); only the copy, colours and icons above change (Design.md decision 8).
+  `() => void | Promise<void>`. It must look exactly as it does today
+  (Design.md decision 8): same copy, colours, layout, no icons.
 - `client/src/Components/FactoryOverview/BuildRow.tsx`: take `answer: BuildAnswer | undefined` and
   `onSent: () => Promise<void>`. When `build.ownerBlocker` is set and `!complete` (already computed in the
   component), render a `div.build-row__answer` as a direct child of `<li className="build-row">`, after the stage
   block, never inside the title's `<Link>`. Per Design.md decision 4 it holds `AnswerCard` (with `serverNow`) when
-  `answer?.status` is `sending`, `no_answer` or `not_waiting`, then `AnswerForm` unless the status is `sending`.
+  `answer?.status` is `sending` or `no_answer`, then `AnswerForm` unless the status is `sending`.
   `idPrefix` is `build.runId`.
 - `client/src/Components/FactoryOverview/FactoryOverview.tsx`: type `Props.retry` as `() => Promise<void>`; pass
   `answers` and `onSent={retry}` into `Loaded`, and from there `answer={answers[build.runId]}` and `onSent` to each
@@ -86,9 +84,10 @@ it up. "Ready to merge" rows are unchanged.
     `align-items: stretch` and `.sun-button` at `width: 100%`.
   - `.answer-form__input:disabled`: dimmed (`opacity: 0.6`), no text cursor.
   - `.answer-card`: border `1px solid #FFFFFF1A`, background `#FFFFFF0A`, radius 8 px, padding 12 px 14 px, as drawn.
-  - `.answer__status--sending` and `.answer__status--no_answer` only: `display: flex; align-items: flex-start;
-    gap: 6px`, the icon `flex-shrink: 0` with a 2 px top offset; `--sending` in `var(--sky)`, `--no_answer` in
-    `var(--no-progress)` (orange). `.answer__status` stays block-level for `committed` and `not_waiting`.
+  - Scoped to `.answer-card` only, so the build page is untouched: `.answer-card .answer__status--sending` and
+    `.answer-card .answer__status--no_answer` get `display: flex; align-items: flex-start; gap: 6px`, the icon
+    `flex-shrink: 0` with a 2 px top offset; `--sending` in `var(--sky)`, `--no_answer` in `var(--no-progress)`
+    (orange).
   - The answer textarea stays at 16 px on a phone (no zoom on focus).
 - `scripts/demo-factory-answer.mjs`: when it reports an owner answer as `committed`, push the seed with that build's
   `status` set to `running`, `reason` `"Implementing."` and no `ownerBlocker`, as the real factory's next report does.
@@ -114,12 +113,14 @@ it up. "Ready to merge" rows are unchanged.
   `ownerBlocker` shows no box; whitespace-only text keeps Send disabled; Send posts the trimmed text and asks for the
   snapshot again; while posting, the button reads "Sending…" and both it and the textbox are disabled; the form does
   not return to an empty box before the reload resolves; typed text survives a 30-second poll; a `sending` answer
-  shows the card ("just now") and no box; a `no_answer` answer sent 17 minutes before `serverNow` shows the card ("17 min ago") and the box; a `not_waiting` answer shows
-  the card and the box; a `committed` newest answer shows an empty box and no card; a network failure keeps the typed
+  shows the card ("just now") and no box; a `no_answer` answer sent 17 minutes before `serverNow` shows the card ("17 min ago") and the box; a `not_waiting` newest answer
+  shows an empty box and no card; a `committed` newest answer shows an empty box and no card; a network failure keeps the typed
   text and shows "Couldn't send. Try again."; a 409 `not_waiting` and a 409 `already_pending` each show their message
   and reload; a 401 goes to sign in with `redirectTo=/factory`; two waiting rows get distinct textarea ids; the answer
   area is not inside the row's link.
-- Client `FactoryBuildPage.test.tsx`: the existing answer tests still pass, updated only for the copy changes; while an
+- Client `FactoryPage.test.tsx`, pickup: a row showing a `sending` answer card, after the next snapshot returns the same
+  build as `running` with no `ownerBlocker`, shows the Running chip and no answer card, box or Send button.
+- Client `FactoryBuildPage.test.tsx`: the existing answer tests pass unchanged (no copy or style change); while an
   answer is `sending`, Send stays disabled and reads "Sending…" (as today); a `committed` answer's branch and commit
   links still render.
 
@@ -150,6 +151,6 @@ it up. "Ready to merge" rows are unchanged.
 - 6. After 15 minutes with no pickup, the row says the factory hasn't picked it up and offers the box again.
 - 7. A failed send keeps the typed text and shows the reason in red.
 - 8. Typing in the box, selecting the row's message and pressing Send never open the build page.
-- 9. The build page's answer box works as before, with the list's wording, colours and icons for its note and status lines.
+- 9. The build page's answer box looks and works exactly as before.
 
-<!-- factory: finished plan for design 879eabd5590f0a1e3d726fe68114fd66c03567f4b5e357187b17d17a882fa7e8, plan bf2646bee9f5c37a94cace036caeece9a1cad7357001a5fdf1e1a9a300a464d8. Any edit to this file or the design undoes it; run "factory finalize" again. -->
+<!-- factory: finished plan for design eee3a233d200fd6a17264ab3ae08e715fbe22f6c8221757f78d0557ed4b2a3e7, plan 9034c896c28ad9fcf1104860eff38ea5d129b8d9635dac4cd7923a623d875d51. Any edit to this file or the design undoes it; run "factory finalize" again. -->

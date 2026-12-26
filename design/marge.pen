@@ -204517,7 +204517,7 @@
                                   "fontFamily": "$font-body",
                                   "fontSize": 12,
                                   "fontWeight": "normal",
-                                  "content": "Committed to git on the pull request's branch, so never paste secrets. The build restarts as soon as the factory picks it up.",
+                                  "content": "This is committed to git on the pull request's branch, so never paste secrets.",
                                   "textGrowth": "fixed-width"
                                 },
                                 {
@@ -206609,7 +206609,7 @@
                           "fontFamily": "$font-body",
                           "fontSize": 12,
                           "fontWeight": "normal",
-                          "content": "Committed to git on the pull request's branch, so never paste secrets. The build restarts as soon as the factory picks it up.",
+                          "content": "This is committed to git on the pull request's branch, so never paste secrets.",
                           "textGrowth": "fixed-width"
                         },
                         {
@@ -208730,7 +208730,7 @@
                                   "fontFamily": "$font-body",
                                   "fontSize": 12,
                                   "fontWeight": "normal",
-                                  "content": "Committed to git on the pull request's branch, so never paste secrets. The build restarts as soon as the factory picks it up.",
+                                  "content": "This is committed to git on the pull request's branch, so never paste secrets.",
                                   "textGrowth": "fixed-width"
                                 },
                                 {
@@ -210823,7 +210823,7 @@
                           "fontFamily": "$font-body",
                           "fontSize": 12,
                           "fontWeight": "normal",
-                          "content": "Committed to git on the pull request's branch, so never paste secrets. The build restarts as soon as the factory picks it up.",
+                          "content": "This is committed to git on the pull request's branch, so never paste secrets.",
                           "textGrowth": "fixed-width"
                         },
                         {
@@ -212921,7 +212921,7 @@
                                   "fontFamily": "$font-body",
                                   "fontSize": 12,
                                   "fontWeight": "normal",
-                                  "content": "Committed to git on the pull request's branch, so never paste secrets. The build restarts as soon as the factory picks it up.",
+                                  "content": "This is committed to git on the pull request's branch, so never paste secrets.",
                                   "textGrowth": "fixed-width"
                                 },
                                 {
@@ -215026,7 +215026,7 @@
                           "fontFamily": "$font-body",
                           "fontSize": 12,
                           "fontWeight": "normal",
-                          "content": "Committed to git on the pull request's branch, so never paste secrets. The build restarts as soon as the factory picks it up.",
+                          "content": "This is committed to git on the pull request's branch, so never paste secrets.",
                           "textGrowth": "fixed-width"
                         },
                         {
@@ -217153,7 +217153,7 @@
                                       "fontFamily": "$font-body",
                                       "fontSize": 12,
                                       "fontWeight": "normal",
-                                      "content": "Sent — waiting for the factory to pick it up. The build restarts as soon as it does.",
+                                      "content": "Sent — waiting for the factory to pick it up",
                                       "textGrowth": "fixed-width"
                                     }
                                   ]
@@ -219249,7 +219249,7 @@
                                   "fontFamily": "$font-body",
                                   "fontSize": 12,
                                   "fontWeight": "normal",
-                                  "content": "Sent — waiting for the factory to pick it up. The build restarts as soon as it does.",
+                                  "content": "Sent — waiting for the factory to pick it up",
                                   "textGrowth": "fixed-width"
                                 }
                               ]
@@ -221342,7 +221342,7 @@
                                       "fontFamily": "$font-body",
                                       "fontSize": 12,
                                       "fontWeight": "normal",
-                                      "content": "The factory hasn't picked this up in 15 minutes. Is it running? You can send it again.",
+                                      "content": "The factory hasn't picked this up in 15 minutes — is it running?",
                                       "textGrowth": "fixed-width"
                                     }
                                   ]
@@ -221395,7 +221395,7 @@
                                   "fontFamily": "$font-body",
                                   "fontSize": 12,
                                   "fontWeight": "normal",
-                                  "content": "Committed to git on the pull request's branch, so never paste secrets. The build restarts as soon as the factory picks it up.",
+                                  "content": "This is committed to git on the pull request's branch, so never paste secrets.",
                                   "textGrowth": "fixed-width"
                                 },
                                 {
@@ -223516,7 +223516,7 @@
                                   "fontFamily": "$font-body",
                                   "fontSize": 12,
                                   "fontWeight": "normal",
-                                  "content": "The factory hasn't picked this up in 15 minutes. Is it running? You can send it again.",
+                                  "content": "The factory hasn't picked this up in 15 minutes — is it running?",
                                   "textGrowth": "fixed-width"
                                 }
                               ]
@@ -223561,7 +223561,7 @@
                           "fontFamily": "$font-body",
                           "fontSize": 12,
                           "fontWeight": "normal",
-                          "content": "Committed to git on the pull request's branch, so never paste secrets. The build restarts as soon as the factory picks it up.",
+                          "content": "This is committed to git on the pull request's branch, so never paste secrets.",
                           "textGrowth": "fixed-width"
                         },
                         {
@@ -225659,7 +225659,7 @@
                                   "fontFamily": "$font-body",
                                   "fontSize": 12,
                                   "fontWeight": "normal",
-                                  "content": "Committed to git on the pull request's branch, so never paste secrets. The build restarts as soon as the factory picks it up.",
+                                  "content": "This is committed to git on the pull request's branch, so never paste secrets.",
                                   "textGrowth": "fixed-width"
                                 },
                                 {
@@ -227784,7 +227784,7 @@
                           "fontFamily": "$font-body",
                           "fontSize": 12,
                           "fontWeight": "normal",
-                          "content": "Committed to git on the pull request's branch, so never paste secrets. The build restarts as soon as the factory picks it up.",
+                          "content": "This is committed to git on the pull request's branch, so never paste secrets.",
                           "textGrowth": "fixed-width"
                         },
                         {
