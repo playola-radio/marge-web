@@ -35,6 +35,7 @@ test("fetchFactorySnapshot sends the stored token with a 15 s timeout and return
     snapshot: null,
     receivedAt: null,
     serverNow: "2026-11-21T18:43:02.000Z",
+    answers: { "run-1": { id: "a1" } },
   };
   get.mockResolvedValue({ data });
 
@@ -43,6 +44,15 @@ test("fetchFactorySnapshot sends the stored token with a 15 s timeout and return
     expect.stringMatching(/\/v1\/factory\/snapshot$/),
     { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 },
   );
+});
+
+test("a snapshot from a server without answers gives answers: {}", async () => {
+  const data = { catalog: null, snapshot: null, receivedAt: null };
+  get.mockResolvedValue({ data });
+  await expect(fetchFactorySnapshot()).resolves.toEqual({
+    ...data,
+    answers: {},
+  });
 });
 
 test("fetchBuilds asks for the history with the stored token and a 15 s timeout", async () => {

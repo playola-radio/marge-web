@@ -21,11 +21,13 @@ export type PolledLoadOptions<T> = {
  * counter and only the newest may set state, so StrictMode, a changed `load`
  * or unmounting never applies a stale answer. The in-flight guard holds that
  * number, so a poll still pending across a hide and show is not sent twice.
+ * `retry()` loads at once; its promise settles when that load does and never
+ * rejects.
  */
 export function usePolledLoad<T>(
   load: () => Promise<T>,
   { intervalMs, keepPolling }: PolledLoadOptions<T>,
-): { state: PolledLoadState<T>; retry: () => void } {
+): { state: PolledLoadState<T>; retry: () => Promise<void> } {
   const [state, setState] = useState<PolledLoadState<T>>({ kind: "loading" });
   const navigate = useNavigate();
   const location = useLocation();
@@ -110,7 +112,7 @@ export function usePolledLoad<T>(
 
   const retry = useCallback(() => {
     stopped.current = false;
-    void send();
+    return send();
   }, [send]);
 
   return { state, retry };

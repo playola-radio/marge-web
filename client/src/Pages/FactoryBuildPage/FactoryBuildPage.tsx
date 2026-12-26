@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { Link, useParams } from "react-router-dom";
 import BuildChip from "../../Components/BuildChip/BuildChip";
+import { ExternalLink } from "../../Components/ExternalLink/ExternalLink";
 import FactoryHeader, {
   type Crumb,
 } from "../../Components/FactoryHeader/FactoryHeader";
@@ -28,7 +29,6 @@ import {
 } from "../../utils/factoryHistory";
 import { ageMs, formatAge, isOutOfDate } from "../../utils/factoryOverview";
 import AnswerSection from "./AnswerSection";
-import { ExternalLink } from "./ExternalLink";
 
 const BASE_CRUMBS: Crumb[] = [
   { label: "Software Factory", to: "/factory" },
@@ -112,7 +112,13 @@ function Timeline({ events }: { events: BuildEvent[] }) {
   );
 }
 
-function Loaded({ data, onSent }: { data: BuildResponse; onSent: () => void }) {
+function Loaded({
+  data,
+  onSent,
+}: {
+  data: BuildResponse;
+  onSent: () => void | Promise<void>;
+}) {
   const { build, snapshotReceivedAt: receivedAt, serverNow } = data;
   const outOfDate =
     build.live !== null && isOutOfDate({ receivedAt, serverNow });

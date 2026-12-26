@@ -1673,8 +1673,16 @@ button {
   color: var(--dim);
 }
 
-.answer-form__actions {
-  margin-top: 14px;
+.answer-form__footer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.answer-form__footer .add-form__hint {
+  margin-top: 0;
 }
 
 .answer {

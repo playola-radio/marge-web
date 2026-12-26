@@ -1,5 +1,11 @@
 import { StrictMode } from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { httpError, networkError } from "../test/axios";
 import { saveSession } from "../utils/session";
@@ -241,4 +247,33 @@ test("retry loads after notFound and after an error, and polling resumes when ke
 
   await advance(30_000);
   expect(load).toHaveBeenCalledTimes(4);
+});
+
+test("retry returns a promise that resolves once the reload's state is set", async () => {
+  const pending = deferred<string>();
+  const load = vi
+    .fn()
+    .mockResolvedValueOnce("a")
+    .mockImplementationOnce(() => pending.promise);
+  const { result } = renderHook(
+    () => usePolledLoad<string>(load, { intervalMs: 30_000 }),
+    { wrapper: MemoryRouter },
+  );
+  await flush();
+
+  const settled = vi.fn();
+  let retried!: Promise<void>;
+  act(() => {
+    retried = result.current.retry();
+    void retried.then(settled);
+  });
+  await flush();
+  expect(settled).not.toHaveBeenCalled();
+
+  await act(async () => {
+    pending.resolve("b");
+    await retried;
+  });
+  expect(settled).toHaveBeenCalledTimes(1);
+  expect(result.current.state).toEqual({ kind: "loaded", data: "b" });
 });

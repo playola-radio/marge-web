@@ -261,6 +261,7 @@ describe("isOutOfDate", () => {
     },
     receivedAt: new Date(NOW - ageMs).toISOString(),
     serverNow: new Date(NOW).toISOString(),
+    answers: {},
   });
 
   test("false at exactly 3 min", () => {

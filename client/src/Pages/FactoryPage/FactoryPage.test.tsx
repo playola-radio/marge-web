@@ -133,16 +133,19 @@ function response({
   builds = [done(), running(), noProgress(), stopped(), needsYou()],
   statuses = catalog(),
   receivedAgo = 12 * SEC,
+  answers = {},
 }: {
   builds?: FactoryBuild[];
   statuses?: CatalogStatus[];
   receivedAgo?: number;
+  answers?: SnapshotResponse["answers"];
 } = {}): SnapshotResponse {
   return {
     catalog: { statuses },
     snapshot: { builds, counts: { upNext: 3, planNotFinished: 1, done: 22 } },
     receivedAt: ago(receivedAgo),
     serverNow: new Date(SERVER_NOW).toISOString(),
+    answers,
   };
 }
 
@@ -151,6 +154,7 @@ const notConnected = (): SnapshotResponse => ({
   snapshot: null,
   receivedAt: null,
   serverNow: new Date(SERVER_NOW).toISOString(),
+  answers: {},
 });
 
 const answer = (data: SnapshotResponse) => ({ data });

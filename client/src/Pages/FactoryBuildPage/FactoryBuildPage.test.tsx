@@ -440,6 +440,13 @@ describe("owner answer", () => {
     expect(send()).toBeDisabled();
   });
 
+  test("Send reads Sending… while an answer is sending, with the box still open", async () => {
+    await renderLoaded(withAnswers([answer()]));
+    expect(send()).toHaveTextContent("Sending…");
+    expect(send()).toBeDisabled();
+    expect(box()).toBeEnabled();
+  });
+
   test("Send is disabled while the request is in flight", async () => {
     await renderLoaded(withAnswers([]));
     post.mockReturnValue(new Promise(() => {}));
