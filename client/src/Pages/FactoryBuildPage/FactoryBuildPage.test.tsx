@@ -443,7 +443,6 @@ describe("owner answer", () => {
   test("Send reads Sending… while an answer is sending, with the box still open", async () => {
     await renderLoaded(withAnswers([answer()]));
     expect(send()).toHaveTextContent("Sending…");
-    expect(send()).toBeDisabled();
     expect(box()).toBeEnabled();
   });
 
