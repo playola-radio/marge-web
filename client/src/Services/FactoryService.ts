@@ -26,6 +26,8 @@ export type FactoryBuild = {
     url: string | null;
   };
   lastEventAt: string;
+  /** Set while the build is stopped on a question for the owner. */
+  ownerBlocker?: { design: string; pr: number };
 };
 
 export type FactorySnapshot = {
@@ -39,8 +41,16 @@ export type SnapshotResponse =
       snapshot: FactorySnapshot;
       receivedAt: string;
       serverNow: string;
+      /** Each waiting build's newest answer, by run id. */
+      answers: Record<string, BuildAnswer>;
     }
-  | { catalog: null; snapshot: null; receivedAt: null; serverNow: string };
+  | {
+      catalog: null;
+      snapshot: null;
+      receivedAt: null;
+      serverNow: string;
+      answers: Record<string, BuildAnswer>;
+    };
 
 const serverBaseUrl = import.meta.env.VITE_SERVER_BASE_URL;
 
@@ -49,7 +59,7 @@ export async function fetchFactorySnapshot(): Promise<SnapshotResponse> {
     `${serverBaseUrl}/v1/factory/snapshot`,
     { headers: { Authorization: "Bearer " + readToken() }, timeout: 15_000 },
   );
-  return data;
+  return { ...data, answers: data.answers ?? {} };
 }
 
 export type PullRequestOutcome = "merged" | "closed" | "opened" | "not_opened";

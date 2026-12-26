@@ -11,7 +11,7 @@ export type FactorySnapshotState =
 
 export function useFactorySnapshot(): {
   state: FactorySnapshotState;
-  retry: () => void;
+  retry: () => Promise<void>;
 } {
   const { state, retry } = usePolledLoad(fetchFactorySnapshot, {
     intervalMs: 30_000,

@@ -1,4 +1,4 @@
-// Owner answers: what the build page's answer form sends, waiting in one
+// Owner answers: what the list's and the build page's answer form sends, waiting in one
 // kv_store row until the factory commits it and reports back in a push.
 
 import type { KV } from "../kv/index.js";
@@ -24,7 +24,7 @@ export interface OwnerAnswer {
 
 type AnswerStatus = "sending" | "no_answer" | "committed" | "not_waiting";
 
-/** What the build page shows of one answer. */
+/** What the factory list and the build page show of one answer. */
 export interface AnswerView {
   id: string;
   text: string;
@@ -123,4 +123,23 @@ export function viewOf(answer: OwnerAnswer, now: number): AnswerView {
     branchUrl: branch && `https://github.com/${repo}/tree/${branch}`,
     commitUrl: commitSha && `https://github.com/${repo}/commit/${commitSha}`,
   };
+}
+
+/** Each run's latest-sent answer, keyed by run id; a run with none gets no key. */
+export function newestAnswers(
+  answers: OwnerAnswer[],
+  runIds: Set<string>,
+  now: number,
+): Record<string, AnswerView> {
+  const newest = new Map<string, OwnerAnswer>();
+  for (const answer of answers) {
+    if (!runIds.has(answer.runId)) continue;
+    const known = newest.get(answer.runId);
+    if (!known || Date.parse(answer.sentAt) > Date.parse(known.sentAt)) {
+      newest.set(answer.runId, answer);
+    }
+  }
+  return Object.fromEntries(
+    [...newest].map(([runId, answer]) => [runId, viewOf(answer, now)]),
+  );
 }

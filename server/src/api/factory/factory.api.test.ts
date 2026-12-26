@@ -6,6 +6,7 @@ import { buildApp } from "../../app.js";
 import { loadConfig } from "../../lib/config/index.js";
 import { MemoryKV } from "../../lib/kv/index.js";
 import { MemoryFactoryHistory } from "../../lib/factoryHistory/index.js";
+import { FACTORY_SNAPSHOT_KEY } from "../../lib/factorySync/index.js";
 import {
   OWNER_ANSWERS_KEY,
   type OwnerAnswer,
@@ -265,8 +266,9 @@ describe("factory sync and snapshot", () => {
       });
       assert.deepEqual(
         Object.keys(res.body).sort(),
-        ["catalog", "receivedAt", "serverNow", "snapshot"].sort(),
+        ["answers", "catalog", "receivedAt", "serverNow", "snapshot"].sort(),
       );
+      assert.deepEqual(res.body.answers, {});
       assert.isAtLeast(Date.parse(res.body.serverNow), before - 1);
     });
 
@@ -1930,6 +1932,58 @@ describe("factory sync and snapshot", () => {
         const { post } = await ready();
         const res = await post(`builds/${RUN}/answers`, { text: "Yes" }, null);
         assert.strictEqual(res.status, 401);
+      });
+    });
+
+    describe("GET /v1/factory/snapshot", () => {
+      it("answers {} when nothing is stored", async () => {
+        const { push, read } = makeApp();
+        await push(blocked());
+        assert.deepEqual((await read()).body.answers, {});
+      });
+
+      it("adds a waiting build's newest answer, leaving the rest as reported", async () => {
+        const kv = new MemoryKV();
+        await seed(kv, [
+          storedAnswer(1, { sentAt: ago(30 * MINUTE), result: commit(1) }),
+          storedAnswer(2, { sentAt: ago(2 * MINUTE) }),
+        ]);
+        const { push, read } = makeApp({ kv });
+        const body = blocked();
+        await push(body);
+        const res = await read();
+        const { sentAt } = (await stored(kv))[1];
+        assert.deepEqual(res.body.answers, {
+          [RUN]: {
+            id: answerId(2),
+            text: "Answer 2",
+            author: { name: "Owner", email: "owner@example.com" },
+            sentAt,
+            status: "sending",
+            branch: null,
+            commitSha: null,
+            committedAt: null,
+            branchUrl: null,
+            commitUrl: null,
+          },
+        });
+        assert.deepEqual(res.body.catalog, body.catalog);
+        assert.deepEqual(res.body.snapshot, body.snapshot);
+        const report = JSON.parse((await kv.get(FACTORY_SNAPSHOT_KEY))!);
+        assert.strictEqual(res.body.receivedAt, report.receivedAt);
+      });
+
+      it("has no key for a build without ownerBlocker, nor for a complete one", async () => {
+        const kv = new MemoryKV();
+        await seed(kv, [storedAnswer(1)]);
+        const { push, read } = makeApp({ kv });
+        await push(validSync());
+        assert.deepEqual((await read()).body.answers, {});
+
+        const complete = blocked();
+        complete.snapshot.builds[0].status = "done";
+        await push(complete);
+        assert.deepEqual((await read()).body.answers, {});
       });
     });
 

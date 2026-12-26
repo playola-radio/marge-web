@@ -6,7 +6,8 @@
 //   make demo-factory-answer
 //     Pushes scripts/demo-seed.json, reads the add requests and owner answers
 //     waiting in the reply, and pushes the seed again with one result per item.
-//     An owner answer is reported as committed (a made-up branch and commit).
+//     An owner answer is reported as committed (a made-up branch and commit),
+//     and its build as running again, no longer waiting.
 //
 //   ID=<check id> REPO=<owner/name> [GREPTILE=yes] make demo-factory-answer
 //     Answers that one check directly (a late answer after "No answer").
@@ -177,6 +178,17 @@ function committedResult(answer) {
   };
 }
 
+/** The answered builds pick up where they stopped, as in the real next report. */
+function resumeAnswered(builds, ownerAnswers) {
+  const answered = new Set(ownerAnswers.map((a) => a.runId));
+  for (const build of builds) {
+    if (!answered.has(build.runId)) continue;
+    build.status = "running";
+    build.reason = "Implementing.";
+    delete build.ownerBlocker;
+  }
+}
+
 async function main() {
   let requests;
   let ownerAnswers = [];
@@ -211,6 +223,7 @@ async function main() {
   }
   seed.onboardResults = answers.map((a) => a.result);
   seed.answerResults = ownerAnswers.map(committedResult);
+  resumeAnswered(seed.snapshot.builds, ownerAnswers);
   await push(seed);
   for (const { said } of answers) console.log(`Answered ${said}`);
   for (const { id, design, pr } of ownerAnswers) {

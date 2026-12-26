@@ -2,6 +2,7 @@ import { assert } from "chai";
 import { MemoryKV } from "../kv/index.js";
 import {
   applyAnswerResults,
+  newestAnswers,
   NO_ANSWER_MS,
   OWNER_ANSWERS_KEY,
   readAnswers,
@@ -184,6 +185,33 @@ describe("ownerAnswers", () => {
         view.commitUrl,
         `https://github.com/playola-radio/playola/commit/${"a".repeat(40)}`,
       );
+    });
+  });
+
+  describe("newestAnswers", () => {
+    const OTHER = uuid(901);
+
+    it("gives each run its latest-sent answer, whatever the stored order", () => {
+      const answers = [
+        answer(1, { sentAt: ago(5000) }),
+        answer(2, { sentAt: ago(1000) }),
+        answer(3, { runId: OTHER, sentAt: ago(9000), result: committed }),
+        answer(4, { sentAt: ago(3000) }),
+      ];
+      assert.deepEqual(newestAnswers(answers, new Set([RUN, OTHER]), NOW), {
+        [RUN]: viewOf(answers[1], NOW),
+        [OTHER]: viewOf(answers[2], NOW),
+      });
+    });
+
+    it("skips runs not asked for, and gives no key to a run with no answers", () => {
+      assert.deepEqual(newestAnswers([answer(1)], new Set([OTHER]), NOW), {});
+    });
+
+    it("reports no_answer for an answer sent 15 minutes ago", () => {
+      const late = answer(1, { sentAt: ago(NO_ANSWER_MS) });
+      const newest = newestAnswers([late], new Set([RUN]), NOW);
+      assert.strictEqual(newest[RUN].status, "no_answer");
     });
   });
 });
