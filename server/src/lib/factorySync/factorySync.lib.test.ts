@@ -448,8 +448,26 @@ describe("parseSync", () => {
       assert.deepEqual(parsed?.snapshot.builds[0].ownerBlocker, blocker);
     });
 
+    it("keeps the write-up an ownerBlocker carries", () => {
+      const blocker = {
+        design: "003-song-marker-suggestions",
+        pr: 2,
+        question: "**Pick one.**\n\n## Options\n\n- A\n- B",
+      };
+      const parsed = parseSync(withBlocker(blocker));
+      assert.deepEqual(parsed?.snapshot.builds[0].ownerBlocker, blocker);
+    });
+
     for (const [name, blocker] of [
       ["null", null],
+      [
+        "a question that is not text",
+        { design: "003-song", pr: 1, question: 7 },
+      ],
+      [
+        "a question longer than 100,000 characters",
+        { design: "003-song", pr: 1, question: "x".repeat(100_001) },
+      ],
       ["a design with no number", { design: "song", pr: 1 }],
       ["a design with a slash", { design: "003-a/b", pr: 1 }],
       ["a pr of 0", { design: "003-song", pr: 0 }],

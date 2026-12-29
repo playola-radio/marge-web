@@ -27,8 +27,11 @@ export type FactoryBuild = {
   };
   lastEventAt: string;
   /** Set while the build is stopped on a question for the owner. */
-  ownerBlocker?: { design: string; pr: number };
+  ownerBlocker?: OwnerBlocker;
 };
+
+/** What the build is stopped on; `question` is the factory's full write-up, in Markdown. */
+export type OwnerBlocker = { design: string; pr: number; question?: string };
 
 export type FactorySnapshot = {
   builds: FactoryBuild[];
@@ -101,7 +104,7 @@ export type BuildDetail = Omit<BuildSummary, "live" | "prs"> & {
     label: string;
     role: string;
     reason: string;
-    ownerBlocker: { design: string; pr: number } | null;
+    ownerBlocker: OwnerBlocker | null;
   } | null;
   prs: (BuildPullRequest & { searchUrl: string | null })[];
 };

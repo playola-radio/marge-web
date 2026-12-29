@@ -59,7 +59,12 @@ export type OnboardResult = {
 export interface OwnerBlocker {
   design: string;
   pr: number;
+  /** The factory's full write-up of what it needs, in Markdown. */
+  question?: string;
 }
+
+/** The longest write-up the factory sends for one build. */
+const MAX_QUESTION_CHARS = 100_000;
 
 export type AnswerResult = { id: string } & (
   | {
@@ -214,7 +219,10 @@ function isOwnerBlocker(value: unknown): boolean {
     isPlainObject(value) &&
     typeof value.design === "string" &&
     DESIGN_FOLDER.test(value.design) &&
-    isInt(value.pr, 1)
+    isInt(value.pr, 1) &&
+    (value.question === undefined ||
+      (typeof value.question === "string" &&
+        value.question.length <= MAX_QUESTION_CHARS))
   );
 }
 

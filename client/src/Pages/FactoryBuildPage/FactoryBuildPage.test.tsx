@@ -408,6 +408,40 @@ describe("owner answer", () => {
     expect(screen.queryByText("Your answer")).toBeNull();
   });
 
+  test("the factory's write-up shows as Markdown above the form, and Copy all copies it as sent", async () => {
+    const question =
+      "**The review gate is stuck.**\n\n## Options\n\n- Ship it as is\n- <b>not html</b>";
+    const build = waitingBuild();
+    build.live = { ...build.live!, ownerBlocker: { ...BLOCKER, question } };
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    await renderLoaded(withAnswers([], build));
+    const region = screen.getByRole("region", {
+      name: "What the factory needs from you",
+    });
+    expect(
+      within(region).getByRole("heading", { name: "Options" }),
+    ).toBeInTheDocument();
+    expect(within(region).getByText("Ship it as is")).toBeInTheDocument();
+    expect(screen.getByTestId("owner-question").querySelector("b")).toBeNull();
+    expect(box()).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(within(region).getByRole("button", { name: "Copy all" }));
+    });
+    expect(writeText).toHaveBeenCalledWith(question);
+    expect(
+      within(region).getByRole("button", { name: "Copied" }),
+    ).toBeInTheDocument();
+  });
+
+  test("a blocker with no write-up shows the form alone", async () => {
+    await renderLoaded(withAnswers([]));
+    expect(screen.queryByTestId("owner-question")).toBeNull();
+  });
+
   test("the form shows with its secrets note when there is an ownerBlocker", async () => {
     await renderLoaded(withAnswers([]));
     expect(box()).toBeInTheDocument();
