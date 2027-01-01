@@ -11,7 +11,9 @@ import {
   roleClass,
   statusOf,
 } from "../../utils/factoryOverview";
+import { decisionPrompt, withoutPreamble } from "../../utils/ownerQuestion";
 import { AnswerCard, AnswerForm } from "../OwnerAnswer/OwnerAnswer";
+import OwnerQuestion from "../OwnerAnswer/OwnerQuestion";
 
 const EDGE_ROLES = ["attention", "failure", "quiet"];
 const HOUR_MS = 60 * 60 * 1000;
@@ -59,6 +61,10 @@ export default function BuildRow({
   // says nothing about what the build is asking now, so only these two show.
   const sending = answer?.status === "sending";
   const showCard = sending || answer?.status === "no_answer";
+  const asking = build.ownerBlocker && !complete ? build.ownerBlocker : null;
+  // The write-up opens with the reason in full, which the factory cuts short
+  // here, so a row showing it keeps only the mobile stage line above.
+  const writeUp = asking?.question ?? null;
 
   const className = [
     "build-row",
@@ -111,13 +117,22 @@ export default function BuildRow({
         </ol>
         <p className="build-row__reason">
           <span className="mobile-only">
-            {`${build.stages[build.currentStage]} · ${prText} — `}
+            {`${build.stages[build.currentStage]} · ${prText}${writeUp ? "" : " — "}`}
           </span>
-          {build.reason}
+          {!writeUp && withoutPreamble(build.reason).text}
         </p>
       </div>
-      {build.ownerBlocker && !complete && (
+      {asking && (
         <div className="build-row__answer">
+          {writeUp && (
+            <OwnerQuestion
+              text={writeUp}
+              copyText={decisionPrompt(build)}
+              idPrefix={build.runId}
+              copyLabel="Copy prompt"
+              className="owner-question--row"
+            />
+          )}
           {showCard && <AnswerCard answer={answer} serverNow={serverNow} />}
           {!sending && (
             <AnswerForm
