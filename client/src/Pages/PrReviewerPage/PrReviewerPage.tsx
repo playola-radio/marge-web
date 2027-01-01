@@ -1,8 +1,6 @@
-import { Link, useParams } from "react-router-dom";
-import { readSession } from "../../utils/session";
-import SignOutButton from "../../Components/SignOutButton/SignOutButton";
+import { useParams } from "react-router-dom";
+import FactoryHeader from "../../Components/FactoryHeader/FactoryHeader";
 import {
-  ArrowLeftIcon,
   GitMergeIcon,
   GitPullRequestClosedIcon,
 } from "../../Components/Icons/Icons";
@@ -21,28 +19,21 @@ import "./prReviewer.css";
 
 export default function PrReviewerPage() {
   const { org = "", repo = "", prNumber = "" } = useParams();
-  const email = readSession()?.email;
   return (
     <div className="prr">
-      <header className="factory__header prr__chrome">
-        <div className="factory__crumbs">
-          <Link to="/home" className="back-link">
-            <ArrowLeftIcon size={20} />
-            <span className="wordmark back-link__wordmark">marge</span>
-          </Link>
-          <span className="factory__separator desktop-only" aria-hidden="true">
-            /
-          </span>
-          <span className="factory__crumb desktop-only">PR reviewer</span>
+      <FactoryHeader
+        className="prr__chrome"
+        crumbs={[
+          { label: "Software Factory", to: "/factory" },
+          { label: "PR reviewer" },
+        ]}
+        back={{ label: "Factory", to: "/factory" }}
+        trailing={
           <span className="prr__crumb-repo desktop-only">
             {org}/{repo} #{prNumber}
           </span>
-        </div>
-        <div className="factory__account">
-          <span className="signed-in-email desktop-only">{email}</span>
-          <SignOutButton />
-        </div>
-      </header>
+        }
+      />
       <MarkdownFilesProvider>
         <Body org={org} repo={repo} prNumber={prNumber} />
       </MarkdownFilesProvider>

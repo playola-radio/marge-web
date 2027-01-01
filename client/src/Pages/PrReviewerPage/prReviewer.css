@@ -36,7 +36,11 @@
 }
 
 .prr__crumb-repo {
+  min-width: 0;
+  overflow: hidden;
   color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--prr-mono);
   font-size: 13px;
 }
