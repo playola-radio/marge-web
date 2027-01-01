@@ -82,6 +82,32 @@ describe("title", () => {
     ).toBeInTheDocument();
   });
 
+  test("the reason shows without the factory's how-to-answer opener", async () => {
+    const build = needsYouDetail();
+    build.live = {
+      ...build.live!,
+      reason:
+        "Needs you — once it is handled, answer on marge saying what was done (or commit the design's Answers.md in the factory's worktree for factory/001-x/pr-1): needs owner: PostHog or Mixpanel?",
+      ownerBlocker: { design: "001-x", pr: 1 },
+    };
+    await renderLoaded(buildResponse(build));
+    expect(screen.getByTestId("build-reason")).toHaveTextContent(
+      /^PostHog or Mixpanel\?$/,
+    );
+  });
+
+  test("a short opener is dropped too", async () => {
+    const build = needsYouDetail();
+    build.live = {
+      ...build.live!,
+      reason: "Needs you — needs owner: PostHog or Mixpanel?",
+    };
+    await renderLoaded(buildResponse(build));
+    expect(screen.getByTestId("build-reason")).toHaveTextContent(
+      /^PostHog or Mixpanel\?$/,
+    );
+  });
+
   test("an empty reason shows nothing", async () => {
     const build = needsYouDetail();
     build.live = {

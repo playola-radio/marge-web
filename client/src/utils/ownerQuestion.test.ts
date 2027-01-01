@@ -35,6 +35,18 @@ describe("withoutPreamble", () => {
     expect(text).toContain("## Options");
   });
 
+  test("drops the short openers older builds send", () => {
+    expect(
+      withoutPreamble("Needs you — needs owner: PostHog or Mixpanel?"),
+    ).toEqual({
+      text: "PostHog or Mixpanel?",
+      branch: null,
+    });
+    expect(withoutPreamble("Needs you — the review gate is stuck.").text).toBe(
+      "The review gate is stuck.",
+    );
+  });
+
   test("leaves other text as it is", () => {
     const text = "The review gate is stuck after 3 rounds.";
     expect(withoutPreamble(text)).toEqual({ text, branch: null });

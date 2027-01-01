@@ -1,9 +1,10 @@
 import type { FactoryBuild } from "../Services/FactoryService";
 
-// The factory opens every owner blocker with how to answer it, which marge's
-// own answer box already covers. It names the build's branch, so that is kept.
-const HOW_TO_ANSWER =
-  /^(\*\*)?(?:Needs you — )?once it is handled, answer on marge saying what was done \(or commit the design's Answers\.md in the factory's worktree for ([^\s)]+)\):\s*(?:needs owner:\s*)?/i;
+// The factory opens an owner blocker with "Needs you", how to answer it and
+// "needs owner:", which the chip and marge's own answer box already say. Any
+// of the three may be there; the how-to part names the build's branch.
+const OPENERS =
+  /^(\*\*)?(Needs you — )?(once it is handled, answer on marge saying what was done \(or commit the design's Answers\.md in the factory's worktree for ([^\s)]+)\):\s*)?(needs owner:\s*)?/i;
 const BRANCH_IN_DETAILS = /^Branch `([^`]+)`/m;
 
 const capitalize = (text: string) =>
@@ -14,10 +15,12 @@ export function withoutPreamble(text: string): {
   text: string;
   branch: string | null;
 } {
-  const match = HOW_TO_ANSWER.exec(text);
-  if (!match) return { text, branch: null };
+  const match = OPENERS.exec(text);
+  if (!match || !(match[2] || match[3] || match[5])) {
+    return { text, branch: null };
+  }
   const rest = capitalize(text.slice(match[0].length));
-  return { text: (match[1] ?? "") + rest, branch: match[2] };
+  return { text: (match[1] ?? "") + rest, branch: match[4] ?? null };
 }
 
 function branchOf(build: FactoryBuild, question: string): string | null {

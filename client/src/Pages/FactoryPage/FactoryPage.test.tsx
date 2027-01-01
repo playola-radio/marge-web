@@ -1100,6 +1100,11 @@ describe("answering a waiting build", () => {
     test("a blocker with no write-up shows the form alone", async () => {
       await renderLoaded(list());
       expect(row().queryByTestId("owner-question")).toBeNull();
+      expect(
+        row().getByText("PostHog or Mixpanel?", {
+          selector: ".build-row__reason",
+        }),
+      ).toBeInTheDocument();
       expect(box()).toBeInTheDocument();
     });
   });
