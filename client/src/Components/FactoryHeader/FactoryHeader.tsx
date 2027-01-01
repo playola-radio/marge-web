@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { readSession } from "../../utils/session";
 import SignOutButton from "../SignOutButton/SignOutButton";
@@ -11,6 +11,10 @@ type Props = {
   crumbs?: Crumb[];
   /** On a phone, the one link back up, in place of "← marge". */
   back?: { label: string; to: string };
+  /** Shown after the last crumb on a desktop (e.g. the PR a page is about). */
+  trailing?: ReactNode;
+  /** Extra classes for the header element. */
+  className?: string;
 };
 
 function Separator() {
@@ -22,11 +26,18 @@ function Separator() {
 }
 
 /** The header the factory pages share: crumbs, the email and Sign out. */
-export default function FactoryHeader({ crumbs, back }: Props) {
+export default function FactoryHeader({
+  crumbs,
+  back,
+  trailing,
+  className,
+}: Props) {
   const email = readSession()?.email;
 
   return (
-    <header className="factory__header">
+    <header
+      className={className ? `factory__header ${className}` : "factory__header"}
+    >
       {crumbs && back ? (
         <nav className="factory__crumbs factory__crumbs--trail">
           <Link to="/home" className="back-link desktop-only">
@@ -54,6 +65,7 @@ export default function FactoryHeader({ crumbs, back }: Props) {
               )}
             </Fragment>
           ))}
+          {trailing}
         </nav>
       ) : (
         <div className="factory__crumbs">

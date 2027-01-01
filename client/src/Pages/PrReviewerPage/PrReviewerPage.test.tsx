@@ -439,6 +439,16 @@ describe("ready page", () => {
       "https://github.com/playola-radio/playola/pull/123",
     );
 
+    const crumbs = screen.getByRole("banner");
+    expect(
+      within(crumbs).getByRole("link", { name: "Software Factory" }),
+    ).toHaveAttribute("href", "/factory");
+    expect(
+      within(crumbs).getByRole("link", { name: "Factory" }),
+    ).toHaveAttribute("href", "/factory");
+    expect(crumbs).toHaveTextContent("PR reviewer");
+    expect(crumbs).toHaveTextContent("playola-radio/playola #123");
+
     expect(screen.getByText(fixtureDocument().summary)).toBeInTheDocument();
     expect(
       screen.getByText("Written from 2 commits and the diff"),
