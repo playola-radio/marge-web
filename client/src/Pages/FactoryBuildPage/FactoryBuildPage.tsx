@@ -28,6 +28,7 @@ import {
   pillClass,
 } from "../../utils/factoryHistory";
 import { ageMs, formatAge, isOutOfDate } from "../../utils/factoryOverview";
+import { withoutPreamble } from "../../utils/ownerQuestion";
 import AnswerSection from "./AnswerSection";
 
 const BASE_CRUMBS: Crumb[] = [
@@ -145,7 +146,7 @@ function Loaded({
         </p>
         {build.live && build.live.reason !== "" && (
           <p className="build-page__reason" data-testid="build-reason">
-            {build.live.reason}
+            {withoutPreamble(build.live.reason).text}
           </p>
         )}
       </div>

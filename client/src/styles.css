@@ -895,6 +895,26 @@ button {
   min-width: 0;
 }
 
+/* On the list the write-up scrolls in a short box, so the form stays in view. */
+.build-row__answer .owner-question--row {
+  margin-bottom: 0;
+}
+
+.owner-question--row .owner-question__title {
+  font-size: 13px;
+}
+
+.owner-question--row .owner-question__body {
+  max-height: 280px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.owner-question__body:focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: -2px;
+}
+
 .build-row__answer .answer-form__input {
   display: block;
   height: 97px;
@@ -1791,6 +1811,7 @@ button {
 
 .owner-question__body {
   max-height: 70vh;
+  padding: 12px 16px;
   overflow-y: auto;
   color: var(--cream);
   font-size: 15px;

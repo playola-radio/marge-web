@@ -1011,4 +1011,101 @@ describe("answering a waiting build", () => {
     expectNoCard();
     expectNoBox();
   });
+
+  describe("the factory's write-up", () => {
+    const BRANCH = "factory/015-station-analytics/pr-1";
+    const HOW = `once it is handled, answer on marge saying what was done (or commit the design's Answers.md in the factory's worktree for ${BRANCH}): needs owner: `;
+    const QUESTION = `**O${HOW.slice(1)}PostHog or Mixpanel?**\n\n---\n\n## Options\n\n- PostHog\n- Mixpanel`;
+    const asking = (over: Partial<FactoryBuild> = {}) =>
+      waiting({
+        reason: `Needs you — ${HOW}PostHog or Mixpanel?`,
+        ownerBlocker: {
+          design: "015-station-analytics",
+          pr: 1,
+          question: QUESTION,
+        },
+        ...over,
+      });
+    const region = () =>
+      within(
+        row().getByRole("region", { name: "What the factory needs from you" }),
+      );
+    const copyPrompt = async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText },
+        configurable: true,
+      });
+      await act(async () => {
+        fireEvent.click(region().getByRole("button", { name: "Copy prompt" }));
+      });
+      return writeText.mock.calls[0][0] as string;
+    };
+
+    test("shows in a scrolling box above the form, without the how-to-answer preamble", async () => {
+      await renderLoaded(list(undefined, asking()));
+      expect(
+        region().getByRole("heading", { name: "Options" }),
+      ).toBeInTheDocument();
+      expect(region().getByText("PostHog or Mixpanel?")).toBeInTheDocument();
+      expect(row().getByTestId("owner-question")).toHaveAttribute(
+        "tabindex",
+        "0",
+      );
+      expect(row().queryByText(/once it is handled/i)).toBeNull();
+      expect(box()).toBeInTheDocument();
+    });
+
+    test("with no write-up, the reason shows without the preamble", async () => {
+      const bare = asking();
+      delete bare.ownerBlocker!.question;
+      await renderLoaded(list(undefined, bare));
+      expect(
+        row().getByText("PostHog or Mixpanel?", {
+          selector: ".build-row__reason",
+        }),
+      ).toBeInTheDocument();
+      expect(row().queryByText(/once it is handled/i)).toBeNull();
+    });
+
+    test("Copy prompt copies the build, its unpushed branch and the write-up", async () => {
+      await renderLoaded(list(undefined, asking()));
+      const prompt = await copyPrompt();
+      expect(prompt).toContain("- Design: 015 Station analytics");
+      expect(prompt).toContain(
+        `- Branch: ${BRANCH} — not pushed to GitHub yet`,
+      );
+      expect(prompt).toContain("## Options\n\n- PostHog\n- Mixpanel");
+      expect(prompt).not.toMatch(/once it is handled/i);
+      expect(
+        region().getByRole("button", { name: "Copied" }),
+      ).toBeInTheDocument();
+    });
+
+    test("once the pull request is open, the prompt links the branch", async () => {
+      const url = "https://github.com/playola-radio/playola/pull/830";
+      await renderLoaded(
+        list(
+          undefined,
+          asking({ pr: { position: 1, total: 2, number: 830, url } }),
+        ),
+      );
+      const prompt = await copyPrompt();
+      expect(prompt).toContain(
+        `- Branch: ${BRANCH} — https://github.com/playola-radio/playola/tree/${BRANCH}`,
+      );
+      expect(prompt).toContain(`- Pull request: 1 of 2 — ${url}`);
+    });
+
+    test("a blocker with no write-up shows the form alone", async () => {
+      await renderLoaded(list());
+      expect(row().queryByTestId("owner-question")).toBeNull();
+      expect(
+        row().getByText("PostHog or Mixpanel?", {
+          selector: ".build-row__reason",
+        }),
+      ).toBeInTheDocument();
+      expect(box()).toBeInTheDocument();
+    });
+  });
 });
