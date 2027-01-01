@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import { assert } from "chai";
 import request from "supertest";
 import jwt from "jsonwebtoken";
@@ -213,7 +214,7 @@ describe("factory sync and snapshot", () => {
       return body === undefined ? req : req.send(body as object);
     };
     const read = (auth?: string | null) => get("snapshot", auth);
-    return { history, push, read, get, post, kv };
+    return { app, history, push, read, get, post, kv };
   }
 
   const historyCopy = (history: MemoryFactoryHistory) => ({
@@ -346,6 +347,40 @@ describe("factory sync and snapshot", () => {
       const { push } = makeApp();
       const raw = `{"padding":"${"a".repeat(5 * 1024 * 1024 + 1)}"}`;
       const res = await push(raw);
+      assert.strictEqual(res.status, 413);
+      assert.deepEqual(res.body, { error: "invalid_sync" });
+    });
+
+    // The factory gzips every push: Render's edge firewall 403s a plain JSON
+    // body quoting a shell command, and it does not read gzipped bytes.
+    const pushGzipped = (app: ReturnType<typeof makeApp>, raw: string) =>
+      request(app.app)
+        .post("/v1/factory/sync")
+        .set("Authorization", `Bearer ${FACTORY_TOKEN}`)
+        .set("Content-Type", "application/json")
+        .set("Content-Encoding", "gzip")
+        // Sent as the bytes themselves; superagent would JSON-encode a Buffer.
+        .serialize((bytes: Buffer) => bytes)
+        .send(gzipSync(raw));
+
+    it("stores a gzipped push as if it were sent plain", async () => {
+      const app = makeApp();
+      const body = validSync();
+      body.artifacts[0].body.implementation = {
+        summary: "run `python -m perf.reap` once",
+      };
+      const res = await pushGzipped(app, JSON.stringify(body));
+      assert.strictEqual(res.status, 204);
+      assert.deepEqual(historyCopy(app.history), {
+        artifacts: body.artifacts,
+        events: body.events,
+      });
+    });
+
+    it("answers 413 invalid_sync to a gzipped body over 5 MB once inflated", async () => {
+      const app = makeApp();
+      const raw = `{"padding":"${"a".repeat(5 * 1024 * 1024 + 1)}"}`;
+      const res = await pushGzipped(app, raw);
       assert.strictEqual(res.status, 413);
       assert.deepEqual(res.body, { error: "invalid_sync" });
     });
